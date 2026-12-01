@@ -16,10 +16,13 @@ from types import SimpleNamespace
 import pytest
 
 from numbast.backends.tablegen import TableGenOptions
-from numbast.backends.tablegen.model import TypeSpec
+from numbast.backends.tablegen.model import OpSpec, TypeSpec
 from numbast.backends.tablegen.plan import (
+    DuplicateOpNameError,
     DuplicateTypeMnemonicError,
+    _reject_duplicate_ops,
     _reject_duplicate_records,
+    _resolve_op,
     collect_types,
 )
 from numbast.backends.tablegen.type_mapper import (
@@ -201,3 +204,74 @@ def test_a_record_behind_two_pointers_is_still_declared():
         "AcmeStore_st": "Store",
         "AcmeStoreSlot_st": "StoreSlot",
     }
+
+
+def _plan(c_symbol: str, params, ret: str):
+    """A curated entry point, reduced to what op resolution reads."""
+    return SimpleNamespace(
+        c_symbol=c_symbol,
+        exposed_name=c_symbol,
+        argument_intents={},
+        decl=SimpleNamespace(
+            name=c_symbol,
+            params=[SimpleNamespace(name=n) for n, _ in params],
+            param_types=[
+                SimpleNamespace(unqualified_non_ref_type_name=t)
+                for _, t in params
+            ],
+            return_type=SimpleNamespace(unqualified_non_ref_type_name=ret),
+        ),
+    )
+
+
+def test_a_return_value_gets_a_name_even_when_the_nice_ones_are_taken():
+    """The candidate list is a preference, not the whole supply.
+
+    ``int f(int ret, int ret_code, int value_, int out)`` returning a value
+    exhausts every candidate -- ``result`` is reserved -- and the generator
+    used to raise a bare StopIteration, stopping dialect generation without
+    naming the function or the collision.
+    """
+    plan = _plan(
+        "acmeCrowded",
+        [
+            ("ret", "int"),
+            ("ret_code", "int"),
+            ("value_", "int"),
+            ("out", "int"),
+        ],
+        ret="int",
+    )
+    mapper = TypeMapper("Acme", struct_prefixes=["Acme"])
+
+    op = _resolve_op(plan, OPTIONS, mapper, None)
+
+    (result,) = op.results
+    assert result.name not in {p.name for p in plan.decl.params}
+    assert result.name != "result"  # reserved for the status result
+    assert result.type_ref == "I32"
+
+
+def test_two_ops_claiming_one_name_are_refused():
+    """The op counterpart of the guard the type vocabulary already had."""
+    shared = OpSpec(
+        record="StreamCreate",
+        mnemonic="stream.create",
+        operands=(),
+        results=(),
+        shim="_acmeStreamCreate",
+    )
+    other = OpSpec(
+        record="StreamCreate",
+        mnemonic="stream.create",
+        operands=(),
+        results=(),
+        shim="_acmeStream_Create",
+    )
+
+    with pytest.raises(DuplicateOpNameError) as excinfo:
+        _reject_duplicate_ops([shared, other])
+
+    # The shims, since they are the only part that still names the C function.
+    message = str(excinfo.value)
+    assert "_acmeStreamCreate" in message and "_acmeStream_Create" in message

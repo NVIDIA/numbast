@@ -85,6 +85,16 @@ class DuplicateTypeMnemonicError(Exception):
     """
 
 
+class DuplicateOpNameError(Exception):
+    """Two ``Op``s claim one mnemonic or one record name.
+
+    The op counterpart of :class:`DuplicateTypeMnemonicError`. TableGen
+    rejects a duplicate ``def`` on its own, but it reports the generated
+    name, which is the one thing that does not say which two curated entry
+    points produced it.
+    """
+
+
 def sanitize_operand_name(name: str, taken=()) -> str:
     """Make ``name`` legal as a TableGen operand/result name and unique."""
     out = name or "arg"
@@ -232,12 +242,20 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
         options.status_type is not None and ret_public == options.status_type
     )
     if ret and not is_status:
-        # "result" is reserved, so a real return value needs a free name.
+        # "result" is reserved for the status result, so a real return value
+        # needs a free name. The readable candidates are a preference, not
+        # the whole supply: a signature naming all of them -- which is legal
+        # C -- used to exhaust the generator and abort dialect generation
+        # with a bare StopIteration, naming neither the function nor the
+        # collision.
         name = next(
-            c
-            for c in ("result", "ret", "ret_code", "value_", "out")
-            if c not in _RESERVED and c not in taken
-        )
+            (
+                c
+                for c in ("result", "ret", "ret_code", "value_", "out")
+                if c not in _RESERVED and c not in taken
+            ),
+            None,
+        ) or sanitize_operand_name("ret", taken)
         taken.add(name)
         results.insert(0, Operand(ret, name))
 
@@ -419,8 +437,36 @@ def plan_dialect(
     # Ops first: resolving them is what populates the mapper.
     ops = [_resolve_op(plan, options, mapper, typedefs) for plan in plans]
 
+    _reject_duplicate_ops(ops)
+
     return DialectModel(
         dialect=_dialect_spec(options),
         types=collect_types(options, mapper),
         ops=tuple(ops),
     )
+
+
+def _reject_duplicate_ops(ops: list[OpSpec]) -> None:
+    """Two ops cannot share a mnemonic or a record name either.
+
+    The type vocabulary has had this guard since it had a vocabulary; ops
+    went without, so two curated entry points whose exposed names differ
+    only by what ``_record_for`` and ``mnemonic_for`` normalise away would
+    emit two defs with one name. ``cuda.h`` has no such pair today.
+    """
+    for what, of in (("mnemonics", "mnemonic"), ("record names", "record")):
+        named = Counter(getattr(op, of) for op in ops)
+        clashing = sorted(name for name, count in named.items() if count > 1)
+        if not clashing:
+            continue
+
+        # Name the shims behind each clash: they are the only part of an op
+        # that still says which C function it came from.
+        detail = [
+            f"{name!r} <- {sorted(op.shim for op in ops if getattr(op, of) == name)}"
+            for name in clashing
+        ]
+        raise DuplicateOpNameError(
+            f"operation {what} must be unique within a dialect: "
+            + "; ".join(detail)
+        )
