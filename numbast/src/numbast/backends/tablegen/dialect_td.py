@@ -9,7 +9,11 @@ includes. It declares the mnemonic namespace an op's name is resolved in
 land in, and that the dialect parses and prints its own types.
 """
 
-from numbast.backends.tablegen.model import DialectSpec
+from numbast.backends.tablegen.model import (
+    DialectSpec,
+    as_code_block,
+    as_quoted,
+)
 
 __all__ = ["render_dialect_td"]
 
@@ -39,7 +43,7 @@ def render_dialect_td(dialect: DialectSpec) -> str:
         guard=dialect.guard,
         prefix=dialect.cpp_class_prefix,
         dialect=dialect.name,
-        summary=dialect.summary,
-        description=dialect.description,
+        summary=as_quoted(dialect.summary),
+        description=as_code_block(dialect.description),
         cpp_namespace=dialect.cpp_namespace,
     )

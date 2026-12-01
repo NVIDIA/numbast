@@ -7,7 +7,11 @@ Formatting only. Which types the dialect declares is decided in
 :mod:`numbast.backends.tablegen.plan`, where resolving the ops discovers them.
 """
 
-from numbast.backends.tablegen.model import DialectSpec
+from numbast.backends.tablegen.model import (
+    DialectSpec,
+    as_code_block,
+    as_quoted,
+)
 
 __all__ = ["render_types_td"]
 
@@ -28,7 +32,7 @@ _TYPE_DEF = """
 def {prefix}_{record}Type : {prefix}_Type<"{record}", "{mnemonic}"> {{
   let summary = "{summary}";
   let description = [{{
-    {summary}
+    {description}
   }}];
 }}
 """
@@ -53,7 +57,8 @@ def render_types_td(types, dialect: DialectSpec) -> str:
             prefix=dialect.cpp_class_prefix,
             record=t.record,
             mnemonic=t.mnemonic,
-            summary=t.summary,
+            summary=as_quoted(t.summary),
+            description=as_code_block(t.summary),
         )
         for t in types
     ]

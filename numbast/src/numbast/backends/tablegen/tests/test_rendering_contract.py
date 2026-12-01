@@ -37,6 +37,7 @@ in this file exercises is a feature no test in this file protects.
 import ast
 import inspect
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -332,3 +333,42 @@ def test_rendering_depends_on_nothing_but_the_model(module):
         if name.split(".")[0] not in sys.stdlib_module_names
     }
     assert outside <= {"numbast.backends.tablegen.model"}
+
+
+def test_a_summary_cannot_break_out_of_the_literal_it_sits_in():
+    """Summaries are substituted into TableGen syntax, so they are encoded.
+
+    Built from C declarations, so a quotation mark is unlikely rather than
+    impossible -- and the failure it causes surfaces as a parse error in
+    generated output, pointing at a line nobody wrote.
+    """
+    hostile = 'FFI for "Acme" \\ backslash'
+    model = replace(
+        MODEL,
+        dialect=replace(DIALECT, summary=hostile, description=hostile),
+        types=(replace(TYPES[0], summary='a "quoted" type'),) + TYPES[1:],
+    )
+
+    files = render_dialect_files(model)
+
+    assert (
+        r'let summary = "FFI for \"Acme\" \\ backslash";'
+        in files["WidgetDialect.td"]
+    )
+    assert r'let summary = "a \"quoted\" type";' in files["WidgetTypes.td"]
+    # The description block has no escape for its terminator, so the only
+    # encoding it needs is to not contain one.
+    assert "}]" not in hostile
+
+
+def test_a_description_cannot_close_its_own_block():
+    """``[{ ... }]`` runs to the first ``}]`` and TableGen escapes nothing."""
+    model = replace(
+        MODEL, dialect=replace(DIALECT, description="ends with }] early")
+    )
+
+    rendered = render_dialect_files(model)["WidgetDialect.td"]
+
+    assert "ends with } ] early" in rendered
+    # One terminator, the real one.
+    assert rendered.count("}]") == rendered.count("let description = [{")

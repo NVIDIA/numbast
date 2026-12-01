@@ -25,6 +25,8 @@ __all__ = [
     "OpSpec",
     "Operand",
     "TypeSpec",
+    "as_code_block",
+    "as_quoted",
 ]
 
 
@@ -103,3 +105,30 @@ class DialectModel:
     dialect: DialectSpec
     types: tuple[TypeSpec, ...]
     ops: tuple[OpSpec, ...]
+
+
+def as_quoted(text: str) -> str:
+    """``text``, safe as the body of a TableGen double-quoted literal.
+
+    Summaries are built from C declarations, so a quotation mark in one is
+    unlikely rather than impossible -- but an unescaped one closes the
+    literal early and the failure surfaces as a TableGen parse error in
+    generated output, pointing at a line nobody wrote.
+    """
+    return (
+        text.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\t", "\\t")
+    )
+
+
+def as_code_block(text: str) -> str:
+    """``text``, safe as the body of a TableGen ``[{ ... }]`` block.
+
+    A code block runs to the first ``}]`` and TableGen defines no escape for
+    it, so the sequence is separated rather than escaped. Nothing else needs
+    quoting in here, which is why descriptions use a block and summaries do
+    not.
+    """
+    return text.replace("}]", "} ]")
