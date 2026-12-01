@@ -17,6 +17,7 @@ from numbast.backends.tablegen.type_mapper import (
     TypeKind,
     TypeMapper,
     UnsupportedTypeError,
+    _norm,
 )
 
 
@@ -220,3 +221,51 @@ def test_by_value_naming_does_not_mint_a_type_nobody_asked_for():
     mapper.map("AcmePlace_st *")
 
     assert mapper.struct_values == {}
+
+
+@pytest.mark.parametrize(
+    "spelling,normalised",
+    [
+        # Qualifiers go, wherever they sit.
+        ("const int", "int"),
+        ("int volatile", "int"),
+        ("const AcmeDesc_st *", "AcmeDesc_st *"),
+        # Identifiers that merely contain one stay whole. Stripped as a bare
+        # substring, `constraint_t` came back as `raint_t` and then missed
+        # every lookup, so it was named as though the header never declared
+        # it.
+        ("constraint_t", "constraint_t"),
+        ("volatile_flags_t", "volatile_flags_t"),
+        ("AcmeConstraint_t", "AcmeConstraint_t"),
+    ],
+)
+def test_qualifiers_are_stripped_as_whole_words(spelling, normalised):
+    assert _norm(spelling) == normalised
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    ["AcmeDesc_st *", "const AcmeDesc_st *", "AcmeDesc_st * const"],
+)
+def test_a_qualifier_does_not_hide_a_pointer(spelling):
+    """A qualifier sits on either side of the ``*`` and neither one matters.
+
+    The pointer test used to run against the raw spelling, so a trailing
+    qualifier read as a by-value type -- which, now that an unrepresentable
+    value is refused rather than floored, stops generation outright.
+    """
+    mapper = TypeMapper(
+        "Acme",
+        struct_prefixes=["Acme"],
+        records={"AcmeDesc_st": _record("AcmeDesc_st")},
+    )
+
+    assert mapper.map(spelling) == "Acme_DescType"
+
+
+def test_a_trailing_qualifier_does_not_hide_a_pointee_either():
+    """``map_pointee`` strips the pointer, so it has the same exposure."""
+    mapper = TypeMapper("Acme", struct_prefixes=["Acme"])
+
+    assert mapper.map_pointee("int * const") == "I32"
+    assert mapper.map_pointee("int *") == "I32"

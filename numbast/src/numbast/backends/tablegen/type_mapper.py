@@ -187,8 +187,17 @@ _ALIASES: dict[str, str] = {
 
 
 def _norm(spelling: str) -> str:
-    """Strip qualifiers/whitespace noise so a spelling can be looked up."""
-    s = spelling.replace("const", " ").replace("volatile", " ")
+    """Strip qualifiers/whitespace noise so a spelling can be looked up.
+
+    Matched on word boundaries, because a plain ``replace`` also eats the
+    substring inside an identifier: ``constraint_t`` came back as
+    ``raint_t``, which then missed every lookup and was named as though it
+    were an undeclared type. Nothing in ``cuda.h`` is spelled that way, so
+    the damage was latent -- but since a by-value spelling nothing describes
+    is now refused rather than floored, the next header that does would stop
+    generation instead of quietly getting the wrong type.
+    """
+    s = re.sub(r"\b(?:const|volatile)\b", " ", spelling)
     s = re.sub(r"\s+", " ", s).strip()
     return _ALIASES.get(s, s)
 
@@ -667,6 +676,13 @@ class TypeMapper:
         if _has_call_syntax(spelling):
             return Classification(TypeKind.OPAQUE, spelling)
 
+        # Normalise before testing for a pointer, not after. A qualifier can
+        # sit on either side of the ``*`` -- ``const T *`` and ``T * const``
+        # are both pointers -- and only the first survives a test against the
+        # raw spelling. ``T * const`` fell through to the by-value path and
+        # was refused outright.
+        spelling = _norm(spelling)
+
         if _is_pointer(spelling):
             pointee = _pointee(spelling)
             if pointee.endswith("*"):
@@ -689,7 +705,7 @@ class TypeMapper:
             # A record tag we have no complete definition for: an opaque handle.
             return Classification(TypeKind.HANDLE, pointee)
 
-        norm = _norm(spelling)
+        norm = spelling  # already normalised above
         if norm == "void":
             return Classification(TypeKind.VOID, norm)
         if norm in _FLOATS:
@@ -788,6 +804,7 @@ class TypeMapper:
         Used for out-parameters, where ``T *out`` is lifted to a result of
         type ``T``.
         """
+        spelling = _norm(spelling)
         if not _is_pointer(spelling):
             return self.map(spelling)
         return self.map(_pointee(spelling))
