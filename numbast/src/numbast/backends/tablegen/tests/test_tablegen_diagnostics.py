@@ -39,6 +39,11 @@ def _record(name: str, qual_name: str = ""):
     )
 
 
+def _field(spelling: str):
+    """A field's type, reduced to the spelling the walk reads."""
+    return SimpleNamespace(name=spelling)
+
+
 def _mapper_with(**structs) -> TypeMapper:
     """A mapper carrying ``{c_name: record_name}`` and nothing else."""
     mapper = TypeMapper("Acme")
@@ -119,3 +124,44 @@ def test_one_record_reached_twice_is_modelled_once():
     assert mapper.model_record(desc) == "Acme_DescType"
     assert mapper.model_record(desc) == "Acme_DescType"
     assert mapper.structs == {"AcmeDesc_st": "Desc"}
+
+
+def test_a_record_behind_two_pointers_is_still_declared():
+    """A field reaches a record through any number of pointers.
+
+    ``map()`` recognises one level and calls anything deeper a plain opaque
+    pointer, so without the walk peeling the rest the record disappears from
+    the dialect, and so does everything reachable only through it --
+    silently, which is what makes it worth a test.
+    """
+    slot = _record("AcmeStoreSlot_st")
+    store = _record("AcmeStore_st")
+    store.fields = [
+        SimpleNamespace(name="slots", type_=_field("AcmeStoreSlot_st *"))
+    ]
+    args = _record("AcmeStoreArgs_st")
+    args.fields = [
+        SimpleNamespace(name="store_out", type_=_field("AcmeStore_st * *"))
+    ]
+
+    records = {
+        "AcmeStoreArgs_st": args,
+        "AcmeStore_st": store,
+        "AcmeStoreSlot_st": slot,
+    }
+
+    # The contrast, and the reason this is not vacuous: naming the spelling
+    # is still the floor and still declares nothing. Only the walk recovers
+    # the record, because only the walk is looking for one.
+    naming = TypeMapper("Acme", struct_prefixes=["Acme"], records=records)
+    assert naming.map("AcmeStore_st * *") == "Acme_PtrType"
+    assert naming.structs == {}
+
+    mapper = TypeMapper("Acme", struct_prefixes=["Acme"], records=records)
+    mapper.model_record(args)
+
+    assert mapper.structs == {
+        "AcmeStoreArgs_st": "StoreArgs",
+        "AcmeStore_st": "Store",
+        "AcmeStoreSlot_st": "StoreSlot",
+    }

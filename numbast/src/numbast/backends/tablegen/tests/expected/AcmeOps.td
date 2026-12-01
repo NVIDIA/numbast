@@ -139,4 +139,14 @@ def Acme_NodeInspectOp
   }];
 }
 
+def Acme_StoreOpenOp
+    : Acme_Op<"store.open", []> {
+
+  let arguments = (ins Acme_StoreArgsType:$args);
+  let results = (outs Acme_ResultType:$result);
+  let extraClassDeclaration = [{
+    llvm::StringRef getAPI() { return "_acmeStoreOpen"; }
+  }];
+}
+
 #endif // ACME_OPS_TD

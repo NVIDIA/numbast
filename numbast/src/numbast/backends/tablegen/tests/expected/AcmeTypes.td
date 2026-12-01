@@ -121,4 +121,25 @@ def Acme_OperandPtrType : Acme_Type<"OperandPtr", "operandptr"> {
   }];
 }
 
+def Acme_StoreType : Acme_Type<"Store", "store"> {
+  let summary = "AcmeStore_st (struct)";
+  let description = [{
+    AcmeStore_st (struct)
+  }];
+}
+
+def Acme_StoreArgsType : Acme_Type<"StoreArgs", "storeargs"> {
+  let summary = "AcmeStoreArgs_st (struct)";
+  let description = [{
+    AcmeStoreArgs_st (struct)
+  }];
+}
+
+def Acme_StoreSlotType : Acme_Type<"StoreSlot", "storeslot"> {
+  let summary = "AcmeStoreSlot_st (struct)";
+  let description = [{
+    AcmeStoreSlot_st (struct)
+  }];
+}
+
 #endif // ACME_TYPES_TD

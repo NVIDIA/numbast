@@ -538,6 +538,21 @@ class TypeMapper:
                 self.records[norm], parent=parent_record, field=f.name
             )
             return
+
+        # A field reaches a record through any number of pointers, but map()
+        # only recognises one: deeper, classify() calls it a plain opaque
+        # pointer and names nothing. The closure would stop here and lose the
+        # record together with everything reachable through it --
+        # ``CUcheckpointCheckpointArgs_st.customStorageInfo_out`` is a
+        # ``CUcheckpointCustomStorageInfo **``, and dropping it also drops the
+        # ``CUcheckpointCustomStoragePerDeviceData`` behind it.
+        bare = _undecorated(norm)
+        if bare != norm and bare in self.records:
+            self.model_record(
+                self.records[bare], parent=parent_record, field=f.name
+            )
+            return
+
         # Pointers, handles and scalars need no declaration beyond what map()
         # already mints. A field is the one place an unrepresentable type can
         # turn up without being named in any signature, so it says so.

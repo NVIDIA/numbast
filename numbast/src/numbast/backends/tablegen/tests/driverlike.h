@@ -136,3 +136,23 @@ typedef struct AcmeNode_st {
 } AcmeNode;
 
 extern AcmeResult acmeNodeInspect(const AcmeNode *node);
+
+// A field reaching a record through *two* pointers, which is how cuda.h
+// spells an out-parameter nested inside a descriptor
+// (`CUcheckpointCheckpointArgs_st.customStorageInfo_out`). map() only
+// recognises one level of pointer, so without the field walk peeling the
+// rest, AcmeStore and the AcmeStoreSlot behind it are both dropped.
+typedef struct AcmeStoreSlot_st {
+  unsigned int index;
+} AcmeStoreSlot;
+
+typedef struct AcmeStore_st {
+  AcmeStoreSlot *slots;
+  unsigned int slotCount;
+} AcmeStore;
+
+typedef struct AcmeStoreArgs_st {
+  AcmeStore **store_out;
+} AcmeStoreArgs;
+
+extern AcmeResult acmeStoreOpen(AcmeStoreArgs *args);
