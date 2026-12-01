@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import tempfile
 from collections.abc import Iterable
 from dataclasses import asdict
@@ -24,30 +23,20 @@ from numbast.backends.registry import (
     MultipleBackendsError,
 )
 from numbast.provenance import params_the_user_set
-from numbast.cuda_oxide_binding_model import (
-    CudaOxideBindingPlan,
-    CudaOxideTypeAlias,
-)
+from numbast.cuda_oxide_binding_model import CudaOxideBindingPlan
 from numbast.cuda_oxide_renderer import (
     CudaOxideConstant,
     render_cuda_oxide_bindings as render_cuda_oxide_plan,
 )
 from numbast.errors import CudaOxideBindingError
 from numbast.rust_types import (
-    CUDA_ABI_ALIASES,
-    cuda_abi_alias_for_arch,
     is_identifier,
     parse_cuda_oxide_type,
-    parse_cuda_oxide_type_spelling,
     rust_identifier,
 )
 from numbast.tools.config.cuda_oxide import CudaOxideConfig
 
 MANIFEST_SCHEMA_VERSION = 1
-_CONFIGURED_INTEGER = re.compile(
-    r"^[+-]?(?:0[xX][0-9A-Fa-f]+|0[bB][01]+|0[oO][0-7]+|0[0-7]*|[0-9]+)"
-    r"(?:[uUlL]+)?$"
-)
 
 
 def _package_version(package: str) -> str:
@@ -131,121 +120,6 @@ def _write_text_atomic(path: Path, contents: str):
                 pass
 
 
-def _add_supplemental_type_aliases(
-    plan: CudaOxideBindingPlan, config: CudaOxideConfig
-):
-    aliases = {item.name: item for item in plan.type_aliases}
-    cuda_aliases = dict(plan.cuda_aliases)
-    occupied = {
-        *(item.name for item in plan.enums if item.name),
-        *(item.name for item in plan.structs),
-        *aliases,
-        *cuda_aliases,
-    }
-    diagnostics = []
-    for name, spelling in sorted(config.type_aliases.items()):
-        if not is_identifier(name):
-            diagnostics.append(
-                f"supplemental type alias has invalid name {name!r}"
-            )
-            continue
-        try:
-            underlying = parse_cuda_oxide_type_spelling(spelling)
-        except ValueError as error:
-            diagnostics.append(f"supplemental type alias {name!r}: {error}")
-            continue
-        existing = aliases.get(name)
-        if existing is not None and existing.underlying == underlying:
-            continue
-        if name in occupied:
-            diagnostics.append(
-                f"supplemental type alias {name!r} conflicts with a parsed type"
-            )
-            continue
-        aliases[name] = CudaOxideTypeAlias(name, underlying)
-        if underlying.base_name in CUDA_ABI_ALIASES:
-            cuda_aliases[underlying.base_name] = cuda_abi_alias_for_arch(
-                underlying.base_name, config.gpu_arch[0]
-            )
-            occupied.add(underlying.base_name)
-        occupied.add(name)
-
-    rendered_names: dict[str, str] = {}
-    for name in sorted(occupied):
-        rendered_name = rust_identifier(name)
-        previous = rendered_names.get(rendered_name)
-        if previous is not None and previous != name:
-            diagnostics.append(
-                f"Rust type name collision: {previous!r} and {name!r} both "
-                f"map to {rendered_name!r}"
-            )
-        rendered_names[rendered_name] = name
-    if diagnostics:
-        raise CudaOxideBindingError(diagnostics)
-
-    plan.type_aliases[:] = sorted(aliases.values(), key=lambda item: item.name)
-    plan.cuda_aliases.update(cuda_aliases)
-
-
-def _render_configured_integer(value: Any) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int):
-        return str(value)
-    if not isinstance(value, str):
-        raise TypeError("Value must be a boolean, integer, or integer literal")
-
-    rendered = value.strip()
-    if not _CONFIGURED_INTEGER.fullmatch(rendered):
-        raise ValueError(f"unsupported integer literal {value!r}")
-    rendered = re.sub(r"[uUlL]+$", "", rendered)
-    sign = ""
-    if rendered[0] in "+-":
-        sign = "-" if rendered[0] == "-" else ""
-        rendered = rendered[1:]
-    if len(rendered) > 1 and rendered[0] == "0" and rendered[1] not in "xXbBoO":
-        rendered = f"0o{rendered[1:]}"
-    return f"{sign}{rendered}"
-
-
-def _configured_constants(
-    plan: CudaOxideBindingPlan, config: CudaOxideConfig
-) -> tuple[list[CudaOxideConstant], list[dict[str, str]]]:
-    constants = []
-    manifest_items = []
-    diagnostics = []
-    for name, spec in sorted(config.constants.items()):
-        try:
-            if not is_identifier(name):
-                raise ValueError(f"invalid name {name!r}")
-            if not isinstance(spec, dict) or set(spec) != {"Type", "Value"}:
-                raise ValueError('must contain exactly "Type" and "Value"')
-            if not isinstance(spec["Type"], str):
-                raise TypeError("Type must be a C type spelling")
-            type_ = parse_cuda_oxide_type_spelling(spec["Type"])
-            if type_.layers or type_.base_name == "void":
-                raise ValueError(
-                    "constant type must be a non-void scalar or alias"
-                )
-            rust_type = plan.render_rust_type(type_)
-            value = _render_configured_integer(spec["Value"])
-        except (TypeError, ValueError) as error:
-            diagnostics.append(f"supplemental constant {name!r}: {error}")
-            continue
-        constants.append(CudaOxideConstant(name, rust_type, value))
-        manifest_items.append(
-            {
-                "name": name,
-                "rust_type": rust_type,
-                "value": value,
-                "source": "configuration",
-            }
-        )
-    if diagnostics:
-        raise CudaOxideBindingError(diagnostics)
-    return constants, manifest_items
-
-
 def _parsed_constants(
     plan: CudaOxideBindingPlan, declarations: Iterable[Any]
 ) -> tuple[list[CudaOxideConstant], list[dict[str, str]]]:
@@ -286,20 +160,13 @@ def _parsed_constants(
 
 def render_cuda_oxide_bindings(
     plan: CudaOxideBindingPlan,
-    config: CudaOxideConfig,
     config_path: str | None = None,
     constant_decls: Iterable[Any] = (),
 ) -> tuple[str, list[dict[str, str]]]:
-    """Add configured declarations and render an includable Rust module."""
+    """Render parsed declarations as an includable Rust module."""
 
-    _add_supplemental_type_aliases(plan, config)
     source_constants, source_manifest = _parsed_constants(plan, constant_decls)
-    configured_constants, manifest_constants = _configured_constants(
-        plan, config
-    )
-    rendered = render_cuda_oxide_plan(
-        plan, [*source_constants, *configured_constants]
-    )
+    rendered = render_cuda_oxide_plan(plan, source_constants)
     lines = rendered.splitlines()
     lines.insert(2, f"// Source config: {config_path or '<programmatic>'}")
 
@@ -317,11 +184,7 @@ def render_cuda_oxide_bindings(
         for enum in plan.enums
         for name, value in enum.enumerators
     ]
-    return "\n".join(lines) + "\n", [
-        *parsed_constants,
-        *source_manifest,
-        *manifest_constants,
-    ]
+    return "\n".join(lines) + "\n", [*parsed_constants, *source_manifest]
 
 
 def _read_symbol_inventory(path: str) -> set[str]:
@@ -543,7 +406,6 @@ def generate_cuda_oxide_bindings(
     plan = CudaOxideBindingPlan.from_declarations(declarations, config)
     rendered, constants = render_cuda_oxide_bindings(
         plan,
-        config,
         config_path,
         constant_decls=getattr(declarations, "global_constants", ()),
     )

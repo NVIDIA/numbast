@@ -90,8 +90,6 @@ def config(tmp_path):
                 "Output Name": "bindings.rs",
                 "LTOIR Inputs": ["libdevice_api.ltoir"],
                 "Manifest Name": "bindings.manifest.json",
-                "Type Aliases": {"team_t": "int"},
-                "Constants": {"TEAM_WORLD": {"Type": "team_t", "Value": 0}},
             },
         }
     )
@@ -110,7 +108,7 @@ def test_cuda_vector_storage_preserves_alignment(config):
         ),
         config,
     )
-    rendered, _ = render_cuda_oxide_bindings(plan, config)
+    rendered, _ = render_cuda_oxide_bindings(plan)
     assert "pub type double2 = [u128; 1];" in rendered
     assert "core::mem::align_of::<double2>()" in rendered
 
@@ -134,7 +132,7 @@ def test_small_value_abi_requires_modern_target(config):
     modern = CudaOxideConfig(modern_raw)
     modern_plan = CudaOxideBindingPlan.from_declarations(parsed, modern)
     assert modern_plan.cuda_aliases["__half"] == ("f16", 2, 2)
-    rendered, _ = render_cuda_oxide_bindings(modern_plan, modern)
+    rendered, _ = render_cuda_oxide_bindings(modern_plan)
     assert "pub type __half = f16;" in rendered
 
 
@@ -144,12 +142,23 @@ def test_generates_golden_rust_and_manifest_without_numba(config, tmp_path):
         functions=[
             function(
                 "library_copy",
-                "int",
+                "team_t",
                 (("in", "const float *"), ("output", "int *const *")),
             ),
             function("host_only", "void", execution_space="host"),
         ],
         function_templates=[template],
+        typedefs=[
+            SimpleNamespace(name="team_t", underlying_type=FakeType("int"))
+        ],
+        global_constants=[
+            SimpleNamespace(
+                name="TEAM_WORLD",
+                qual_name="TEAM_WORLD",
+                type_=FakeType("const team_t"),
+                value_serialized="0",
+            )
+        ],
     )
 
     rust_path, manifest_path = generate_cuda_oxide_bindings(
@@ -172,6 +181,19 @@ def test_generates_golden_rust_and_manifest_without_numba(config, tmp_path):
         "library_copy"
     ]
     assert manifest["symbols"][0]["public_name"] == "copy"
+    assert manifest["symbols"][0]["return_type"]["rust"] == "team_t"
+    assert [item["name"] for item in manifest["types"]["typedefs"]] == [
+        "team_t"
+    ]
+    assert manifest["constants"] == [
+        {
+            "name": "TEAM_WORLD",
+            "qualified_name": "TEAM_WORLD",
+            "rust_type": "team_t",
+            "value": "0",
+            "source": "declaration",
+        }
+    ]
     assert manifest["symbols"][0]["rust_name"] == "copy"
     assert manifest["symbols"][0]["parameters"][0]["rust_type"] == (
         "*const f32"
@@ -251,32 +273,6 @@ def test_symbol_inventory_rejects_malformed_entries(config, tmp_path):
         verify_symbol_inventory(plan, str(inventory))
 
 
-def test_supplemental_aliases_can_reference_later_aliases(config):
-    config.type_aliases.update({"alias_a": "alias_b", "alias_b": "int"})
-    plan = CudaOxideBindingPlan.from_declarations(declarations(), config)
-    rendered, _ = render_cuda_oxide_bindings(plan, config)
-    assert "pub type alias_a = alias_b;" in rendered
-    assert "pub type alias_b = i32;" in rendered
-
-
-@pytest.mark.parametrize(
-    ("aliases", "message"),
-    [
-        ({"a_half": "__half", "z-bad": "int"}, "invalid name"),
-        ({"self": "__half", "self_": "int"}, "Rust type name collision"),
-    ],
-)
-def test_invalid_supplemental_aliases_do_not_mutate_plan(
-    config, aliases, message
-):
-    config.type_aliases = aliases
-    plan = CudaOxideBindingPlan.from_declarations(declarations(), config)
-    original = copy.deepcopy(plan)
-    with pytest.raises(CudaOxideBindingError, match=message):
-        render_cuda_oxide_bindings(plan, config)
-    assert plan == original
-
-
 def test_constants_cannot_collide_after_rust_name_mapping(config):
     enum = SimpleNamespace(
         name="",
@@ -284,20 +280,17 @@ def test_constants_cannot_collide_after_rust_name_mapping(config):
         enumerators=["self"],
         enumerator_values=[0],
     )
-    config.constants = {"self_": {"Type": "int", "Value": 1}}
+    constant = SimpleNamespace(
+        name="self_",
+        qual_name="self_",
+        type_=FakeType("const int"),
+        value_serialized="1",
+    )
     plan = CudaOxideBindingPlan.from_declarations(
         declarations(enums=[enum]), config
     )
     with pytest.raises(CudaOxideBindingError, match="conflicts with parsed"):
-        render_cuda_oxide_bindings(plan, config)
-
-
-def test_supplemental_cuda_alias_adds_its_storage_definition(config):
-    config.type_aliases = {**config.type_aliases, "library_half_t": "__half"}
-    plan = CudaOxideBindingPlan.from_declarations(declarations(), config)
-    rendered, _ = render_cuda_oxide_bindings(plan, config)
-    assert "pub type __half = u16;" in rendered
-    assert "pub type library_half_t = __half;" in rendered
+        render_cuda_oxide_bindings(plan, constant_decls=[constant])
 
 
 def test_identity_record_typedef_is_emitted_once(config):
@@ -324,7 +317,7 @@ def test_identity_record_typedef_is_emitted_once(config):
     )
     assert [item.name for item in plan.structs] == ["record_t"]
     assert plan.type_aliases == []
-    rendered, _ = render_cuda_oxide_bindings(plan, config)
+    rendered, _ = render_cuda_oxide_bindings(plan)
     assert rendered.count("pub type record_t =") == 1
 
 
@@ -354,7 +347,7 @@ def test_rust_keyword_function_names_use_raw_identifiers(config):
         ),
         config,
     )
-    rendered, _ = render_cuda_oxide_bindings(plan, config)
+    rendered, _ = render_cuda_oxide_bindings(plan)
 
     assert "pub fn r#match() -> i32;" in rendered
     assert "pub fn r#union() -> i32;" in rendered
@@ -484,7 +477,6 @@ def test_dedicated_command_rejects_incompatible_backend_before_generation(
 def test_parsed_globals_are_emitted_without_constant_configuration(
     config, tmp_path, name, c_type, value, expected
 ):
-    config.constants = {}
     declaration = SimpleNamespace(
         name=name,
         qual_name=name,
@@ -500,19 +492,6 @@ def test_parsed_globals_are_emitted_without_constant_configuration(
     constants = json.loads(Path(manifest_path).read_text())["constants"]
     assert constants[0]["name"] == name
     assert constants[0]["source"] == "declaration"
-
-
-def test_configured_constants_cannot_override_parsed_globals(config):
-    config.constants = {"TEAM_WORLD": {"Type": "int", "Value": 99}}
-    constant = SimpleNamespace(
-        name="TEAM_WORLD",
-        qual_name="TEAM_WORLD",
-        type_=FakeType("const int"),
-        value_serialized="0",
-    )
-    plan = CudaOxideBindingPlan.from_declarations(declarations(), config)
-    with pytest.raises(CudaOxideBindingError, match="conflicts"):
-        render_cuda_oxide_bindings(plan, config, constant_decls=[constant])
 
 
 def test_rust_output_and_manifest_names_must_differ(config):

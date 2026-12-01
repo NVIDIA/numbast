@@ -15,7 +15,7 @@ pub const TEAM_WORLD: team_t = 0;
 #[device]
 #[allow(improper_ctypes)]
 unsafe extern "C" {
-    pub fn library_copy(r#in: *const f32, output: *const *mut i32) -> i32;
+    pub fn library_copy(r#in: *const f32, output: *const *mut i32) -> team_t;
 }
 
 // Prefix-stripped public names preserve the native link symbol above.

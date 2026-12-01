@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import copy
 import os
 from pathlib import Path
 from typing import Any
@@ -56,12 +55,10 @@ class CudaOxideConfig(SharedConfig):
         supported_options = {
             "Bypass Parse Errors",
             "Clang Binary",
-            "Constants",
             "LTOIR Inputs",
             "Manifest Name",
             "Output Name",
             "Symbol Inventory",
-            "Type Aliases",
         }
         unknown_options = sorted(set(section) - supported_options)
         if unknown_options:
@@ -93,23 +90,6 @@ class CudaOxideConfig(SharedConfig):
         if self.manifest_name == self.output_name:
             raise ValueError(
                 '"CUDA Oxide.Manifest Name" and "CUDA Oxide.Output Name" must differ.'
-            )
-
-        self.constants = copy.deepcopy(section.get("Constants", {}))
-        if not isinstance(self.constants, dict):
-            raise TypeError(
-                'Configuration option "CUDA Oxide.Constants" must be a mapping.'
-            )
-        self.type_aliases = copy.deepcopy(section.get("Type Aliases", {}))
-        if not isinstance(self.type_aliases, dict) or not all(
-            isinstance(name, str)
-            and isinstance(underlying, str)
-            and name
-            and underlying
-            for name, underlying in self.type_aliases.items()
-        ):
-            raise ValueError(
-                '"CUDA Oxide.Type Aliases" must map C names to C type spellings.'
             )
 
         self.symbol_inventory = section.get("Symbol Inventory")

@@ -289,31 +289,6 @@ properties:
         description: >
           Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is present on only one side.
 
-      Type Aliases:
-        type: object
-        default: {}
-        additionalProperties:
-          type: string
-        description: >
-          Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.
-
-        examples:
-          - nvshmem_team_t: int
-      Constants:
-        type: object
-        default: {}
-        description: Typed literal constants missing from the parsed AST.
-        additionalProperties:
-          type: object
-          additionalProperties: false
-          required: [Type, Value]
-          properties:
-            Type:
-              type: string
-              description: C scalar type or configured C type alias.
-            Value:
-              type: [integer, boolean, string]
-              description: Integer or Boolean literal; expressions are rejected.
       Bypass Parse Errors:
         type: boolean
         default: false

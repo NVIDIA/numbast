@@ -454,24 +454,6 @@ Optional nested keys
    Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is present on
    only one side.
 
-``Type Aliases`` : ``object``
-   Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.
-
-   Default: ``{}``.
-
-   Example:
-
-   .. code-block:: yaml
-
-      Type Aliases:
-        nvshmem_team_t: int
-
-
-``Constants`` : ``object``
-   Typed literal constants missing from the parsed AST.
-
-   Default: ``{}``.
-
 ``Bypass Parse Errors`` : ``boolean``
    Continue after recoverable Clang parser errors. Strict parsing is the default. Pair recovery mode with an exact
    Symbol Inventory to detect parser omissions.
@@ -792,31 +774,6 @@ Raw schema
              Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is
              present on only one side.
 
-         Type Aliases:
-           type: object
-           default: {}
-           additionalProperties:
-             type: string
-           description: >
-             Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.
-
-           examples:
-             - nvshmem_team_t: int
-         Constants:
-           type: object
-           default: {}
-           description: Typed literal constants missing from the parsed AST.
-           additionalProperties:
-             type: object
-             additionalProperties: false
-             required: [Type, Value]
-             properties:
-               Type:
-                 type: string
-                 description: C scalar type or configured C type alias.
-               Value:
-                 type: [integer, boolean, string]
-                 description: Integer or Boolean literal; expressions are rejected.
          Bypass Parse Errors:
            type: boolean
            default: false
