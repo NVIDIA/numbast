@@ -48,6 +48,7 @@ from numbast.backends.tablegen.plan import (
 from numbast.backends.tablegen.type_mapper import (
     DuplicateRecordNameError,
     TypeMapper,
+    UnsupportedTypeError,
 )
 from numbast.backends.tablegen.typedefs import typedef_facts
 from numbast.backends.tablegen.types_td import render_types_td
@@ -64,6 +65,7 @@ __all__ = [
     "TableGenOptions",
     "TypeMapper",
     "TypeSpec",
+    "UnsupportedTypeError",
     "classify_params",
     "header_facts",
     "mnemonic_for",

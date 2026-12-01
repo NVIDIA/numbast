@@ -13,7 +13,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from numbast.backends.tablegen.type_mapper import TypeKind, TypeMapper
+from numbast.backends.tablegen.type_mapper import (
+    TypeKind,
+    TypeMapper,
+    UnsupportedTypeError,
+)
 
 
 def _enum(underlying: str):
@@ -73,6 +77,10 @@ MAPPER = TypeMapper(
         # type whose actual meaning is "pointer to float".
         ("float *", TypeKind.OPAQUE, "float"),
         ("double *", TypeKind.OPAQUE, "double"),
+        # By value and unrecognised. Distinct from the floor above: the
+        # floor describes a pointer correctly, and nothing describes this.
+        ("AcmeStream_st", TypeKind.UNSUPPORTED, "AcmeStream_st"),
+        ("some_opaque_t", TypeKind.UNSUPPORTED, "some_opaque_t"),
     ],
 )
 def test_spelling_classifies_as(spelling, kind, subject):
@@ -114,6 +122,45 @@ def test_enum_and_its_underlying_type_agree():
         MAPPER.classify("AcmeWide_enum").builtin
         == MAPPER.classify("long long").builtin
     )
+
+
+def test_unrepresentable_value_is_refused_not_floored():
+    """The whole point of separating UNSUPPORTED from OPAQUE.
+
+    ``AcmeStream_st`` has no definition anywhere, so by value it has no
+    size, and the pointer type the floor would hand back describes
+    something of a different size with a different calling convention. The
+    generated op would compile and the lowering would honour it.
+    """
+    mapper = TypeMapper("Acme", handle_prefix="Acme")
+
+    # Behind a pointer it is a handle, and the dialect declares one.
+    assert mapper.map("AcmeStream_st *").startswith("Acme_")
+    assert mapper.handles
+
+    with pytest.raises(UnsupportedTypeError) as excinfo:
+        mapper.map("AcmeStream_st")
+
+    assert excinfo.value.spelling == "AcmeStream_st"
+    # Says why, not only that it happened: the same tag was fine one line
+    # above, and the message has to account for the difference.
+    assert "by value" in str(excinfo.value)
+    assert "no definition" in str(excinfo.value)
+
+
+def test_a_refusal_says_where_it_was_found():
+    """A spelling alone does not locate the problem in a real header."""
+    bare = UnsupportedTypeError("widget_t")
+    assert " at " not in str(bare)
+
+    located = bare.at("AcmeDesc_st.widget").at("acmeStreamConfigure(desc)")
+    # Outermost first, so the trail reads from the entry point inwards.
+    assert located.where == (
+        "acmeStreamConfigure(desc)",
+        "AcmeDesc_st.widget",
+    )
+    assert "at acmeStreamConfigure(desc) -> AcmeDesc_st.widget" in str(located)
+    assert located.spelling == "widget_t"
 
 
 def test_classifying_mints_nothing():

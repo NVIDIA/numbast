@@ -27,15 +27,22 @@ __all__ = [
     "DuplicateRecordNameError",
     "TypeKind",
     "TypeMapper",
+    "UnsupportedTypeError",
 ]
 
 
 class TypeKind(enum.Enum):
     """What a C spelling turns out to be, before anything is named.
 
-    Five outcomes, because that is how many distinct things the dialect can
+    Six outcomes, because that is how many distinct things the dialect can
     do with a spelling -- ignore it, use a builtin, mint a handle, model a
-    record, or give up and use the opaque floor.
+    record, fall back to the opaque pointer, or refuse.
+
+    The last two are both "nothing better is available" and are kept apart
+    because only one of them is an answer. A pointer the dialect cannot name
+    is still a pointer, and the floor describes it correctly. A *value* the
+    dialect cannot name is not a pointer at all, and describing it as one
+    gets its size, its lifetime and its calling convention wrong at once.
     """
 
     VOID = "void"
@@ -43,6 +50,7 @@ class TypeKind(enum.Enum):
     HANDLE = "handle"
     RECORD = "record"
     OPAQUE = "opaque"
+    UNSUPPORTED = "unsupported"
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,42 @@ class AmbiguousAnonymousRecordError(Exception):
     Raised rather than guessed at: the alternative is two distinct layouts
     sharing one dialect type, which miscompiles silently.
     """
+
+
+class UnsupportedTypeError(Exception):
+    """A by-value C type the dialect has no way to represent.
+
+    Not a pointer that could not be named -- that is what the opaque
+    pointer type is for, and it describes such a pointer accurately. This
+    is a value whose type nothing in the parse describes. Emitting the
+    pointer type for it would claim the op takes a pointer where the C
+    function takes a value, which the lowering then honours.
+
+    A record the recipe declared opaque does not reach here: it has a
+    definition, so it classifies as a record and ``Opaque Structs`` is
+    applied while modelling it.
+
+    Carries the trail of where it was found, outermost first, because the
+    spelling alone does not locate it in a header with hundreds of entry
+    points, and a type reached through a record's fields is not named in
+    any signature at all.
+    """
+
+    def __init__(self, spelling: str, where: tuple = ()):
+        self.spelling = spelling
+        self.where = where
+        found = " at " + " -> ".join(where) if where else ""
+        super().__init__(
+            f"no dialect type can represent {spelling!r} passed by "
+            f"value{found}: the parsed header declares no definition for "
+            f"it, and a value of an undefined type has no size. Behind a "
+            f"pointer the same type would be an opaque handle; by value "
+            f"the definition has to be visible to the parse."
+        )
+
+    def at(self, where: str) -> "UnsupportedTypeError":
+        """The same failure, with one more enclosing location named."""
+        return UnsupportedTypeError(self.spelling, (where, *self.where))
 
 
 class DuplicateRecordNameError(Exception):
@@ -495,8 +539,12 @@ class TypeMapper:
             )
             return
         # Pointers, handles and scalars need no declaration beyond what map()
-        # already mints.
-        self.map(spelling)
+        # already mints. A field is the one place an unrepresentable type can
+        # turn up without being named in any signature, so it says so.
+        try:
+            self.map(spelling)
+        except UnsupportedTypeError as unsupported:
+            raise unsupported.at(f"{parent_record}.{f.name}") from None
 
     @staticmethod
     def _resolve_nested(spelling: str, parent_rec, anon_ordinal: int):
@@ -605,7 +653,9 @@ class TypeMapper:
             )
         if norm in self.records:
             return Classification(TypeKind.RECORD, norm)
-        return Classification(TypeKind.OPAQUE, norm)
+        # Everything above described the spelling. Reaching here means
+        # nothing did, and it is being passed by value.
+        return Classification(TypeKind.UNSUPPORTED, norm)
 
     def map(self, spelling: str) -> str:
         """The MLIR type a C type spelling becomes.
@@ -625,9 +675,17 @@ class TypeMapper:
             A TableGen type reference: an MLIR builtin (``"I32"``,
             ``"F64"``), a type this dialect declares
             (``"CUDA_StreamType"``), or the opaque floor
-            (``"CUDA_PtrType"``) for anything that cannot be named. Empty
-            string for ``void`` -- that is how a caller spells "no
+            (``"CUDA_PtrType"``) for a *pointer* that cannot be named.
+            Empty string for ``void`` -- that is how a caller spells "no
             result", not a failure.
+
+        Raises
+        ------
+        UnsupportedTypeError
+            The spelling is passed by value and nothing describes it. The
+            floor is not reused here: it would silently turn a value into
+            a pointer. Neither ``cuda.h`` nor ``driverlike.h`` reaches
+            this, in a signature or through a record's fields.
 
         Side effects
         ------------
@@ -664,6 +722,8 @@ class TypeMapper:
             return ""
         if what.kind is TypeKind.BUILTIN:
             return what.builtin
+        if what.kind is TypeKind.UNSUPPORTED:
+            raise UnsupportedTypeError(spelling)
         if what.kind is TypeKind.OPAQUE:
             return self.ptr_type()
         if what.kind is TypeKind.HANDLE:

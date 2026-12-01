@@ -27,7 +27,10 @@ from numbast.backends.tablegen.model import (
     Operand,
     TypeSpec,
 )
-from numbast.backends.tablegen.type_mapper import TypeMapper
+from numbast.backends.tablegen.type_mapper import (
+    TypeMapper,
+    UnsupportedTypeError,
+)
 from numbast.intent_defs import ArgIntent
 
 __all__ = [
@@ -163,6 +166,20 @@ def _dialect_spec(options: TableGenOptions) -> DialectSpec:
     )
 
 
+def _mapped(map_fn, spelling: str, where: str) -> str:
+    """Map one signature position, saying which one if it cannot be mapped.
+
+    The mapper sees a spelling and nothing else, so an unrepresentable type
+    would otherwise be reported against a C type name that may appear in
+    dozens of signatures -- or, if it was reached through a record's
+    fields, in none of them.
+    """
+    try:
+        return map_fn(spelling)
+    except UnsupportedTypeError as unsupported:
+        raise unsupported.at(where) from None
+
+
 def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
     """One curated entry point, with its types minted into ``mapper``."""
     decl = plan.decl
@@ -178,7 +195,11 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
     for param, ptype, direction in tagged:
         if direction != "in":
             continue
-        mapped = mapper.map(ptype.unqualified_non_ref_type_name)
+        mapped = _mapped(
+            mapper.map,
+            ptype.unqualified_non_ref_type_name,
+            f"{plan.c_symbol}({param.name})",
+        )
         if mapped:
             name = sanitize_operand_name(param.name, taken)
             taken.add(name)
@@ -188,7 +209,11 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
     for param, ptype, direction in tagged:
         if direction != "out":
             continue
-        mapped = mapper.map_pointee(ptype.unqualified_non_ref_type_name)
+        mapped = _mapped(
+            mapper.map_pointee,
+            ptype.unqualified_non_ref_type_name,
+            f"{plan.c_symbol}({param.name})",
+        )
         if mapped:
             name = sanitize_operand_name(param.name, taken)
             taken.add(name)
@@ -196,7 +221,7 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
 
     # A real (non-void, non-status) return value becomes a leading result.
     ret_spelling = decl.return_type.unqualified_non_ref_type_name.strip()
-    ret = mapper.map(ret_spelling)
+    ret = _mapped(mapper.map, ret_spelling, f"{plan.c_symbol} return type")
     # ast_canopy reports the enum *tag* (AcmeResult_enum), not the public
     # typedef the config names (AcmeResult), so compare through recovery.
     ret_public = (
