@@ -129,4 +129,14 @@ def Acme_DeviceGetResourceOp
   }];
 }
 
+def Acme_NodeInspectOp
+    : Acme_Op<"node.inspect", []> {
+
+  let arguments = (ins Acme_NodeType:$node);
+  let results = (outs Acme_ResultType:$result);
+  let extraClassDeclaration = [{
+    std::string getAPI() { return std::string("_acmeNodeInspect"); }
+  }];
+}
+
 #endif // ACME_OPS_TD

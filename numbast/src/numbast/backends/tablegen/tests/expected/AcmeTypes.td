@@ -79,6 +79,20 @@ def Acme_LocationType : Acme_Type<"Location", "location"> {
   }];
 }
 
+def Acme_NodeType : Acme_Type<"Node", "node"> {
+  let summary = "AcmeNode_st (struct)";
+  let description = [{
+    AcmeNode_st (struct)
+  }];
+}
+
+def Acme_NodeDataType : Acme_Type<"NodeData", "nodedata"> {
+  let summary = "AcmeNodeData_st (struct)";
+  let description = [{
+    AcmeNodeData_st (struct)
+  }];
+}
+
 def Acme_OffsetType : Acme_Type<"Offset", "offset"> {
   let summary = "AcmeOffset_st (struct)";
   let description = [{

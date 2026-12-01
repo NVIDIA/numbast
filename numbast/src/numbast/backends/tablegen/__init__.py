@@ -45,13 +45,17 @@ from numbast.backends.tablegen.plan import (
     mnemonic_for,
     plan_dialect,
 )
-from numbast.backends.tablegen.type_mapper import TypeMapper
+from numbast.backends.tablegen.type_mapper import (
+    DuplicateRecordNameError,
+    TypeMapper,
+)
 from numbast.backends.tablegen.typedefs import typedef_facts
 from numbast.backends.tablegen.types_td import render_types_td
 
 __all__ = [
     "DialectModel",
     "DialectSpec",
+    "DuplicateRecordNameError",
     "DuplicateTypeMnemonicError",
     "OpSpec",
     "Operand",

@@ -9,18 +9,41 @@ a plausible-looking name, and then the only evidence is a type in the
 vocabulary with no C declaration behind it.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from numbast.backends.tablegen.type_mapper import TypeKind, TypeMapper
 
-#: Enough header facts to exercise every branch: one complete record, one
-#: enum, and -- by their absence -- one incomplete tag.
+
+def _enum(underlying: str):
+    """An enum declaration, reduced to the one field the mapper reads.
+
+    ``cuda.h`` builds every one of its enums on a 32-bit integer, so the
+    widths that are not 32 have no header to come from and are stood up
+    here instead.
+    """
+    return SimpleNamespace(
+        underlying_type=SimpleNamespace(
+            unqualified_non_ref_type_name=underlying
+        )
+    )
+
+
+#: Enough header facts to exercise every branch: one complete record, three
+#: enums of different widths, and -- by their absence -- one incomplete tag.
 MAPPER = TypeMapper(
     "Acme",
     handle_prefix="Acme",
     struct_prefixes=["Acme"],
-    records={"AcmeDesc_st"},
-    enums={"AcmeResult_enum"},
+    records={"AcmeDesc_st": SimpleNamespace(name="AcmeDesc_st", fields=[])},
+    enums={
+        "AcmeResult_enum": _enum("unsigned int"),
+        "AcmeTiny_enum": _enum("unsigned char"),
+        "AcmeWide_enum": _enum("long long"),
+        # No declaration behind it: the width is unknowable, not 8-bit.
+        "AcmeUnknown_enum": None,
+    },
 )
 
 
@@ -58,6 +81,41 @@ def test_spelling_classifies_as(spelling, kind, subject):
     assert what.subject == subject
 
 
+@pytest.mark.parametrize(
+    "spelling,builtin",
+    [
+        ("AcmeResult_enum", "I32"),
+        ("AcmeTiny_enum", "I8"),
+        ("AcmeWide_enum", "I64"),
+        # Nothing to read the width from. I32 is the right guess -- it is
+        # what C picks for an enum that fits -- but it is a guess, and
+        # pinning it says so.
+        ("AcmeUnknown_enum", "I32"),
+    ],
+)
+def test_enum_lowers_to_its_underlying_integer(spelling, builtin):
+    """An enum is as wide as the header says, not as wide as enums usually are.
+
+    C leaves the underlying type of an enum without a fixed base to the
+    implementation; clang reports the one it chose. Lowering every enum to
+    ``I32`` regardless is right for ``cuda.h`` and wrong by ABI for any
+    header that has an enum too large for an ``int``, which is a miscompile
+    rather than a naming problem.
+    """
+    assert MAPPER.classify(spelling).builtin == builtin
+
+
+def test_enum_and_its_underlying_type_agree():
+    """Not independently decided: the enum branch defers to the scalar one.
+
+    Two tables that have to say the same thing eventually will not.
+    """
+    assert (
+        MAPPER.classify("AcmeWide_enum").builtin
+        == MAPPER.classify("long long").builtin
+    )
+
+
 def test_classifying_mints_nothing():
     """Deciding is separable from naming, and stays that way.
 
@@ -65,7 +123,9 @@ def test_classifying_mints_nothing():
     quietly added to them would make the decision untestable in isolation --
     and would put types in the dialect that no signature asked for.
     """
-    mapper = TypeMapper("Acme", handle_prefix="Acme", records={"AcmeDesc_st"})
+    mapper = TypeMapper(
+        "Acme", handle_prefix="Acme", records={"AcmeDesc_st": None}
+    )
 
     for spelling in ("AcmeStream_st *", "AcmeDesc_st *", "float *"):
         mapper.classify(spelling)

@@ -234,9 +234,7 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
     )
 
 
-def collect_types(
-    options: TableGenOptions, mapper, unions: set = frozenset()
-) -> tuple[TypeSpec, ...]:
+def collect_types(options: TableGenOptions, mapper) -> tuple[TypeSpec, ...]:
     """The types the resolved ops reached, in emission order.
 
     Three kinds, after the status type the recipe may name: a single opaque
@@ -280,7 +278,12 @@ def collect_types(
         )
 
     for c_name, record in sorted(mapper.structs.items(), key=lambda kv: kv[1]):
-        kind = "union" if c_name in unions else "struct"
+        # Asked of the declaration rather than tracked alongside it. A
+        # synthesised name for an inline record is absent from the index and
+        # reads as a struct, which is what it did when this was a set of
+        # names built from the same declarations.
+        declaration = mapper.records.get(c_name)
+        kind = "union" if getattr(declaration, "is_union", False) else "struct"
         types.append(
             TypeSpec(
                 record=record,
@@ -320,17 +323,15 @@ def plan_dialect(
     plans,
     options: TableGenOptions,
     *,
-    records: set | None = None,
-    enums: set | None = None,
+    records: dict | None = None,
+    enums: dict | None = None,
     typedefs=None,
-    record_objs: dict | None = None,
-    unions: set | None = None,
 ) -> DialectModel:
     """The dialect ``plans`` implies under ``options``.
 
     ``plans`` is what :mod:`numbast.curate` produces, unchanged -- the
-    declaration plus the exposed name. The remaining arguments are the header
-    facts the type mapper needs to name and close over records.
+    declaration plus the exposed name. The keyword arguments are exactly
+    what :func:`header_facts` returns, so the usual call splats it.
     """
     mapper = TypeMapper(
         options.cpp_class_prefix,
@@ -339,7 +340,6 @@ def plan_dialect(
         records=records,
         enums=enums,
         typedefs=typedefs,
-        record_objs=record_objs,
         opaque_structs=options.opaque_structs,
     )
 
@@ -348,6 +348,6 @@ def plan_dialect(
 
     return DialectModel(
         dialect=_dialect_spec(options),
-        types=collect_types(options, mapper, unions or frozenset()),
+        types=collect_types(options, mapper),
         ops=tuple(ops),
     )

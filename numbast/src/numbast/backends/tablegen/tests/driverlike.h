@@ -119,3 +119,20 @@ typedef struct AcmeDevResource_st {
 } AcmeDevResource;
 
 extern AcmeResult acmeDeviceGetResource(const AcmeDevResource *resource);
+
+// A field holding a *pointer* to a nested, tagged record. cuda.h embeds
+// nested records by value, so it never exercises this, but a descriptor
+// holding `struct Child *child` is ordinary C and the scoped spelling clang
+// prints for it -- `AcmeNode_st::AcmeNodeData_st *` -- is what the resolver
+// has to cope with. Matched with the `*` still attached it resolves to
+// nothing, and because the parent has no unnamed nested records to fall back
+// on, AcmeNodeData is dropped from the dialect without a diagnostic: a field
+// whose type the lowering has no descriptor for.
+typedef struct AcmeNode_st {
+  struct AcmeNodeData_st {
+    unsigned int payload;
+  };
+  AcmeNodeData_st *data;
+} AcmeNode;
+
+extern AcmeResult acmeNodeInspect(const AcmeNode *node);

@@ -22,7 +22,12 @@ import enum
 import re
 from dataclasses import dataclass
 
-__all__ = ["Classification", "TypeKind", "TypeMapper"]
+__all__ = [
+    "Classification",
+    "DuplicateRecordNameError",
+    "TypeKind",
+    "TypeMapper",
+]
 
 
 class TypeKind(enum.Enum):
@@ -60,6 +65,20 @@ class AmbiguousAnonymousRecordError(Exception):
 
     Raised rather than guessed at: the alternative is two distinct layouts
     sharing one dialect type, which miscompiles silently.
+    """
+
+
+class DuplicateRecordNameError(Exception):
+    """Two different C records generate one dialect record name.
+
+    Record naming is lossy by design -- a prefix is stripped, an ``_st``
+    suffix is dropped, and words are recased -- so distinct declarations can
+    arrive at the same name. Both then describe one TableGen type, and the
+    layout the lowering uses for it is whichever was modelled first.
+
+    Reported here rather than left to :class:`DuplicateTypeMnemonicError`
+    downstream, which sees only the names that survived and so cannot say
+    which two declarations produced them.
     """
 
 
@@ -208,6 +227,23 @@ def _pointee(spelling: str) -> str:
     return _norm(s)
 
 
+def _undecorated(name: str) -> str:
+    """``Child_st * *`` -> ``Child_st``: the bare name a spelling refers to."""
+    return name.rstrip("*& ").strip()
+
+
+def _declaration_identity(rec, c_name: str) -> str:
+    """What makes this record *this* record, independent of its name.
+
+    Clang's qualified name carries the enclosing scope, and for a record
+    declared inline with no tag it carries the source location too, so two
+    unnamed unions under one parent are distinct here even though neither
+    has a name to tell them apart by. Falls back to the synthesised C name
+    for a record that reports no qualified name at all.
+    """
+    return getattr(rec, "qual_name", "") or c_name
+
+
 class TypeMapper:
     """Map C spellings to MLIR type refs for one dialect.
 
@@ -219,9 +255,13 @@ class TypeMapper:
         Prefix stripped when naming a minted handle type, e.g. ``"CU"`` so
         ``CUstream`` becomes ``stream`` / ``Acme_StreamType``.
     records:
-        Names of *complete* structs/unions available in this translation unit.
+        Name -> declaration, for the *complete* structs and unions in this
+        translation unit, as :func:`header_facts` indexes them. Membership
+        answers whether a tag has a body; the declaration is what lets the
+        closure recurse into its fields.
     enums:
-        Names of enum types; these lower to ``I32``.
+        Name -> declaration, for the enums. Membership says the spelling is
+        an enum; the declaration says which integer it is built on.
     """
 
     def __init__(
@@ -230,24 +270,24 @@ class TypeMapper:
         *,
         handle_prefix: str = "",
         struct_prefixes: list | None = None,
-        records: set[str] | None = None,
-        enums: set[str] | None = None,
+        records: dict | None = None,
+        enums: dict | None = None,
         typedefs=None,
-        record_objs: dict | None = None,
         opaque_structs=(),
     ):
         self.prefix = cpp_class_prefix
         self.handle_prefix = handle_prefix
         # Tried in order, longest first, so CUDA_ beats CU.
         self.struct_prefixes = list(struct_prefixes or [])
-        self.records = records or set()
-        self.enums = enums or set()
-        # ast_canopy Record objects by name. Needed to take the *transitive*
-        # closure: a modelled struct's record-typed fields are themselves types
-        # the dialect must declare.
-        self.record_objs = record_objs or {}
+        self.records = dict(records or {})
+        self.enums = dict(enums or {})
         self.opaque_structs = set(opaque_structs)
+        # Declarations already modelled, identified as declarations rather
+        # than by the name each generated: see _declaration_identity.
         self._modeled: set[str] = set()
+        # The collision check: dialect record name -> the one declaration
+        # entitled to it.
+        self._claimed: dict[str, str] = {}
         # TypedefFacts indexing the library's public names; without it handle
         # types get named after internal tags (Stream_st, not Stream).
         self.typedefs = typedefs
@@ -306,7 +346,7 @@ class TypeMapper:
 
     def struct_type(self, c_name: str) -> str:
         """Type ref for a named record, modelling it transitively if possible."""
-        rec = self.record_objs.get(c_name)
+        rec = self.records.get(c_name)
         if rec is not None:
             return self.model_record(rec)
 
@@ -337,13 +377,31 @@ class TypeMapper:
             return self.ptr_type()
 
         ref = f"{self.prefix}_{record}Type"
-        if record in self._modeled:
+        identity = _declaration_identity(rec, c_name)
+        if identity in self._modeled:
             return ref  # already done; also guards recursive records
-        self._modeled.add(record)
+        self._reject_name_collision(record, identity)
+        self._modeled.add(identity)
         self.structs.setdefault(c_name, record)
 
         self._walk_fields(rec, record)
         return ref
+
+    def _reject_name_collision(self, record: str, identity: str) -> None:
+        """Refuse to let two declarations share one dialect record name.
+
+        Only reachable because the guard above is keyed on the declaration:
+        keyed on the generated name, a second declaration arriving at a
+        taken name looked like the first one coming round again and was
+        skipped, taking its fields -- and so any record reachable only
+        through it -- out of the dialect silently.
+        """
+        claimed_by = self._claimed.setdefault(record, identity)
+        if claimed_by != identity:
+            raise DuplicateRecordNameError(
+                f"{self.prefix}_{record}Type would be generated for two "
+                f"different records: {claimed_by!r} and {identity!r}"
+            )
 
     def _is_declared_opaque(self, rec) -> bool:
         """Did the recipe ask for this record to stay an opaque pointer?
@@ -431,9 +489,9 @@ class TypeMapper:
             return  # callback field: opaque pointer, nothing to declare
 
         norm = _norm(spelling)
-        if norm in self.record_objs:
+        if norm in self.records:
             self.model_record(
-                self.record_objs[norm], parent=parent_record, field=f.name
+                self.records[norm], parent=parent_record, field=f.name
             )
             return
         # Pointers, handles and scalars need no declaration beyond what map()
@@ -455,8 +513,14 @@ class TypeMapper:
         nested = parent_rec.nested_records
 
         # A qualified spelling can also name a *tagged* nested type, which is
-        # unambiguous and takes precedence over any positional guess.
-        tail = spelling.rsplit("::", 1)[-1]
+        # unambiguous and takes precedence over any positional guess. The tail
+        # is undecorated first: a field may hold a *pointer* to a nested
+        # record, and ``Parent::Child *`` matches no tag with the ``*`` still
+        # on it. Left on, the lookup fails, the parent has no unnamed nested
+        # records to fall back to, and the child is dropped from the dialect
+        # with nothing said. An unnamed record's tail ends in ``)`` and is
+        # unaffected.
+        tail = _undecorated(spelling.rsplit("::", 1)[-1])
         for r in nested:
             if r.name and r.name == tail:
                 return r
@@ -473,6 +537,26 @@ class TypeMapper:
         )
 
     # -- mapping ----------------------------------------------------------
+
+    def _enum_width(self, name: str) -> str:
+        """The MLIR integer an enum lowers to, read from the header.
+
+        C leaves the underlying type of an enum without a fixed base to the
+        implementation, and clang reports the one it picked, so the width is
+        a fact about this translation unit rather than a convention. Routed
+        back through :meth:`classify` so an enum and the C integer type it
+        is built on cannot disagree about what they lower to.
+
+        Falls back to ``I32`` when no declaration is indexed under the name
+        or its underlying type is not one this recognises. That is what
+        every enum got unconditionally before, and it stays the answer for
+        all 121 of ``cuda.h``'s.
+        """
+        underlying = getattr(self.enums.get(name), "underlying_type", None)
+        if underlying is None:
+            return "I32"
+        decided = self.classify(underlying.unqualified_non_ref_type_name)
+        return decided.builtin or "I32"
 
     def classify(self, spelling: str) -> Classification:
         """What ``spelling`` is, without naming or minting anything.
@@ -516,7 +600,9 @@ class TypeMapper:
             width, _ = _SCALARS[norm]
             return Classification(TypeKind.BUILTIN, norm, f"I{width * 8}")
         if norm in self.enums:
-            return Classification(TypeKind.BUILTIN, norm, "I32")
+            return Classification(
+                TypeKind.BUILTIN, norm, self._enum_width(norm)
+            )
         if norm in self.records:
             return Classification(TypeKind.RECORD, norm)
         return Classification(TypeKind.OPAQUE, norm)

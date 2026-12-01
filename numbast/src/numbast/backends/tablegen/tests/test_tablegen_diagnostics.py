@@ -11,6 +11,8 @@ rendering it, so there is no point at which a caller holds a model it cannot
 legally emit.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from numbast.backends.tablegen import TableGenOptions
@@ -18,9 +20,23 @@ from numbast.backends.tablegen.plan import (
     DuplicateTypeMnemonicError,
     collect_types,
 )
-from numbast.backends.tablegen.type_mapper import TypeMapper
+from numbast.backends.tablegen.type_mapper import (
+    DuplicateRecordNameError,
+    TypeMapper,
+)
 
 OPTIONS = TableGenOptions(dialect_name="acme", cpp_class_prefix="Acme")
+
+
+def _record(name: str, qual_name: str = ""):
+    """A record declaration with no fields, under a given qualified name."""
+    return SimpleNamespace(
+        name=name,
+        qual_name=qual_name or name,
+        fields=[],
+        nested_records=[],
+        is_union=False,
+    )
 
 
 def _mapper_with(**structs) -> TypeMapper:
@@ -67,3 +83,39 @@ def test_distinct_record_names_are_accepted():
     mnemonics = [t.mnemonic for t in collect_types(OPTIONS, mapper)]
     assert "devresource" in mnemonics
     assert "devresourceanon" in mnemonics
+
+
+def test_two_records_claiming_one_name_are_refused():
+    """Lossy naming can send two declarations to one TableGen record.
+
+    ``AcmeDesc_st`` and ``AcmeDesc`` differ in C and not after the ``_st``
+    suffix is stripped. The recursion guard is keyed on the declaration, so
+    the second is not mistaken for the first coming round again -- which is
+    what makes this reachable, and what makes it reportable while both
+    declarations are still in hand.
+    """
+    mapper = TypeMapper("Acme", struct_prefixes=["Acme"])
+
+    mapper.model_record(_record("AcmeDesc_st"))
+    with pytest.raises(DuplicateRecordNameError) as excinfo:
+        mapper.model_record(_record("AcmeDesc"))
+
+    # Both source declarations, not just the name they fought over.
+    message = str(excinfo.value)
+    assert "Acme_DescType" in message
+    assert "AcmeDesc_st" in message and "'AcmeDesc'" in message
+
+
+def test_one_record_reached_twice_is_modelled_once():
+    """The control, and the reason the guard exists at all.
+
+    A record reachable from two different fields is still one declaration,
+    and keying on identity rather than on the generated name must not turn
+    the second visit into a collision.
+    """
+    mapper = TypeMapper("Acme", struct_prefixes=["Acme"])
+    desc = _record("AcmeDesc_st")
+
+    assert mapper.model_record(desc) == "Acme_DescType"
+    assert mapper.model_record(desc) == "Acme_DescType"
+    assert mapper.structs == {"AcmeDesc_st": "Desc"}
