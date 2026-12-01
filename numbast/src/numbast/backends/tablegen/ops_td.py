@@ -6,6 +6,11 @@
 Formatting only. Which ops exist, what their operands and results are, and
 what everything is called were all settled in
 :mod:`numbast.backends.tablegen.plan`.
+
+``getAPI`` returns a ``StringRef`` rather than a ``std::string``: the shim
+name is a literal, so there is nothing to own, and a view of it costs no
+allocation per call. The header it needs is already pulled in by the MLIR
+headers every generated op file includes.
 """
 
 from numbast.backends.tablegen.model import DialectSpec, OpSpec
@@ -36,7 +41,7 @@ def {prefix}_{record}Op
   let arguments = (ins{arguments});
   let results = (outs{results});
   let extraClassDeclaration = [{{
-    std::string getAPI() {{ return std::string("{shim}"); }}
+    llvm::StringRef getAPI() {{ return "{shim}"; }}
   }}];
 }}
 """

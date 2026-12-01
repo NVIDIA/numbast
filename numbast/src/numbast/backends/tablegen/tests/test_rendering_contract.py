@@ -231,7 +231,7 @@ def Widget_QueueCreateOp
   let arguments = (ins I32:$flags);
   let results = (outs Widget_QueueType:$pQueue, Widget_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_widgetQueueCreate"); }
+    llvm::StringRef getAPI() { return "_widgetQueueCreate"; }
   }];
 }
 
@@ -241,7 +241,7 @@ def Widget_QueueSubmitOp
   let arguments = (ins Widget_QueueType:$hQueue, Widget_BufferDescType:$desc, Widget_PtrType:$userData);
   let results = (outs Widget_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_widgetQueueSubmit"); }
+    llvm::StringRef getAPI() { return "_widgetQueueSubmit"; }
   }];
 }
 
@@ -251,7 +251,7 @@ def Widget_QueueSetLimitOp
   let arguments = (ins Widget_QueueType:$hQueue, I64:$value_);
   let results = (outs Widget_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_widgetQueueSetLimit"); }
+    llvm::StringRef getAPI() { return "_widgetQueueSetLimit"; }
   }];
 }
 
@@ -261,7 +261,7 @@ def Widget_VersionOp
   let arguments = (ins);
   let results = (outs I32:$ret);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_widgetVersion"); }
+    llvm::StringRef getAPI() { return "_widgetVersion"; }
   }];
 }
 
@@ -271,7 +271,7 @@ def Widget_ShutdownOp
   let arguments = (ins);
   let results = (outs);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_widgetShutdown"); }
+    llvm::StringRef getAPI() { return "_widgetShutdown"; }
   }];
 }
 

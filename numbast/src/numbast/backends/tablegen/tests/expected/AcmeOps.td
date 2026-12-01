@@ -15,7 +15,7 @@ def Acme_StreamCreateOp
   let arguments = (ins I32:$Flags);
   let results = (outs Acme_StreamType:$phStream, Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamCreate"); }
+    llvm::StringRef getAPI() { return "_acmeStreamCreate"; }
   }];
 }
 
@@ -25,7 +25,7 @@ def Acme_StreamWaitEventOp
   let arguments = (ins Acme_StreamType:$hStream, Acme_EventType:$hEvent, I32:$Flags);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamWaitEvent"); }
+    llvm::StringRef getAPI() { return "_acmeStreamWaitEvent"; }
   }];
 }
 
@@ -35,7 +35,7 @@ def Acme_DeviceGetCountOp
   let arguments = (ins);
   let results = (outs I32:$count, Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeDeviceGetCount"); }
+    llvm::StringRef getAPI() { return "_acmeDeviceGetCount"; }
   }];
 }
 
@@ -45,7 +45,7 @@ def Acme_VersionOp
   let arguments = (ins);
   let results = (outs I32:$ret);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeVersion"); }
+    llvm::StringRef getAPI() { return "_acmeVersion"; }
   }];
 }
 
@@ -55,7 +55,7 @@ def Acme_StreamSetLimitOp
   let arguments = (ins Acme_StreamType:$hStream, I64:$value_);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamSetLimit"); }
+    llvm::StringRef getAPI() { return "_acmeStreamSetLimit"; }
   }];
 }
 
@@ -65,7 +65,7 @@ def Acme_EventElapsedTimeOp
   let arguments = (ins Acme_PtrType:$pMilliseconds, Acme_EventType:$hStart, Acme_EventType:$hEnd);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeEventElapsedTime"); }
+    llvm::StringRef getAPI() { return "_acmeEventElapsedTime"; }
   }];
 }
 
@@ -75,7 +75,7 @@ def Acme_StreamOpenHandleOp
   let arguments = (ins Acme_HandleType:$handle);
   let results = (outs Acme_StreamType:$phStream, Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamOpenHandle"); }
+    llvm::StringRef getAPI() { return "_acmeStreamOpenHandle"; }
   }];
 }
 
@@ -85,7 +85,7 @@ def Acme_ShutdownOp
   let arguments = (ins);
   let results = (outs);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeShutdown"); }
+    llvm::StringRef getAPI() { return "_acmeShutdown"; }
   }];
 }
 
@@ -95,7 +95,7 @@ def Acme_GetResourceOp
   let arguments = (ins Acme_StreamType:$hStream, I32:$type_);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeGetResource"); }
+    llvm::StringRef getAPI() { return "_acmeGetResource"; }
   }];
 }
 
@@ -105,7 +105,7 @@ def Acme_StreamConfigureOp
   let arguments = (ins Acme_StreamType:$hStream, Acme_DescType:$desc);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamConfigure"); }
+    llvm::StringRef getAPI() { return "_acmeStreamConfigure"; }
   }];
 }
 
@@ -115,7 +115,7 @@ def Acme_StreamOperateOp
   let arguments = (ins Acme_StreamType:$hStream, Acme_OperandType:$operand);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeStreamOperate"); }
+    llvm::StringRef getAPI() { return "_acmeStreamOperate"; }
   }];
 }
 
@@ -125,7 +125,7 @@ def Acme_DeviceGetResourceOp
   let arguments = (ins Acme_DevResourceType:$resource);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeDeviceGetResource"); }
+    llvm::StringRef getAPI() { return "_acmeDeviceGetResource"; }
   }];
 }
 
@@ -135,7 +135,7 @@ def Acme_NodeInspectOp
   let arguments = (ins Acme_NodeType:$node);
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
-    std::string getAPI() { return std::string("_acmeNodeInspect"); }
+    llvm::StringRef getAPI() { return "_acmeNodeInspect"; }
   }];
 }
 
