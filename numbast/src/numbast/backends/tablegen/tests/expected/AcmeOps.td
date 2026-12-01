@@ -72,7 +72,7 @@ def Acme_EventElapsedTimeOp
 def Acme_StreamOpenHandleOp
     : Acme_Op<"stream.open.handle", []> {
 
-  let arguments = (ins Acme_HandleType:$handle);
+  let arguments = (ins Acme_HandleValueType:$handle);
   let results = (outs Acme_StreamType:$phStream, Acme_ResultType:$result);
   let extraClassDeclaration = [{
     llvm::StringRef getAPI() { return "_acmeStreamOpenHandle"; }
@@ -146,6 +146,26 @@ def Acme_StoreOpenOp
   let results = (outs Acme_ResultType:$result);
   let extraClassDeclaration = [{
     llvm::StringRef getAPI() { return "_acmeStoreOpen"; }
+  }];
+}
+
+def Acme_PlaceSetOp
+    : Acme_Op<"place.set", []> {
+
+  let arguments = (ins Acme_StreamType:$stream, Acme_PlaceValueType:$place);
+  let results = (outs Acme_ResultType:$result);
+  let extraClassDeclaration = [{
+    llvm::StringRef getAPI() { return "_acmePlaceSet"; }
+  }];
+}
+
+def Acme_PlaceGetOp
+    : Acme_Op<"place.get", []> {
+
+  let arguments = (ins Acme_StreamType:$stream, Acme_PlaceType:$place);
+  let results = (outs Acme_ResultType:$result);
+  let extraClassDeclaration = [{
+    llvm::StringRef getAPI() { return "_acmePlaceGet"; }
   }];
 }
 

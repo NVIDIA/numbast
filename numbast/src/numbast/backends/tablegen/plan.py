@@ -28,6 +28,7 @@ from numbast.backends.tablegen.model import (
     TypeSpec,
 )
 from numbast.backends.tablegen.type_mapper import (
+    DuplicateRecordNameError,
     TypeMapper,
     UnsupportedTypeError,
 )
@@ -262,11 +263,17 @@ def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
 def collect_types(options: TableGenOptions, mapper) -> tuple[TypeSpec, ...]:
     """The types the resolved ops reached, in emission order.
 
-    Three kinds, after the status type the recipe may name: a single opaque
+    Four kinds, after the status type the recipe may name: a single opaque
     pointer, the FFI floor for everything that is not a scalar, a handle or a
-    modelled record; one type per handle; one type per modelled record.
+    modelled record; one type per handle; one type per modelled record; and a
+    ``Value`` variant for each record the header passes by value as well.
     Records are nominal -- fields live in the descriptor the lowering
     consumes, not in TableGen, matching the reference dialect.
+
+    A record type denotes *a pointer to* that record, the same thing a handle
+    type denotes. That is the convention because it is what the header uses:
+    of the 57 records ``cuda.h`` names in a signature, 54 appear only behind
+    a pointer and none appears only by value.
 
     Validates before returning, so no caller can hold an incoherent
     vocabulary.
@@ -318,8 +325,49 @@ def collect_types(options: TableGenOptions, mapper) -> tuple[TypeSpec, ...]:
             )
         )
 
+    for c_name, record in sorted(
+        mapper.struct_values.items(), key=lambda kv: kv[1]
+    ):
+        types.append(
+            TypeSpec(
+                record=f"{record}Value",
+                mnemonic=f"{record.lower()}_value",
+                summary=f"{c_name} passed by value",
+                kind="record_value",
+            )
+        )
+
+    _reject_duplicate_records(types)
     _reject_duplicate_mnemonics(types)
     return tuple(types)
+
+
+def _reject_duplicate_records(types: list[TypeSpec]) -> None:
+    """Two TypeDefs cannot share a record name, mnemonics notwithstanding.
+
+    Distinct from the mnemonic guard, which this would not catch: a derived
+    name can land on a record that the header already names. ``cuda.h``
+    declares both ``CUlaunchAttribute`` and ``CUlaunchAttributeValue``, so
+    the by-value variant of the first is spelled the same as the second,
+    while their mnemonics -- ``launchattribute_value`` and
+    ``launchattributevalue`` -- differ and read as unrelated. Nothing in
+    ``cuda.h`` passes ``CUlaunchAttribute`` by value today; a later revision
+    that does would otherwise emit two ``def CUDA_LaunchAttributeValueType``
+    and fail in TableGen, naming neither C declaration.
+    """
+    counts = Counter(t.record for t in types)
+    clashing = sorted(r for r, n in counts.items() if n > 1)
+    if not clashing:
+        return
+
+    detail = [
+        f"{record!r} <- {sorted(t.summary for t in types if t.record == record)}"
+        for record in clashing
+    ]
+    raise DuplicateRecordNameError(
+        "type record names must be unique within a dialect: "
+        + "; ".join(detail)
+    )
 
 
 def _reject_duplicate_mnemonics(types: list[TypeSpec]) -> None:

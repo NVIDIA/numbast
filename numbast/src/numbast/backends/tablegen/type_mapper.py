@@ -34,21 +34,30 @@ __all__ = [
 class TypeKind(enum.Enum):
     """What a C spelling turns out to be, before anything is named.
 
-    Six outcomes, because that is how many distinct things the dialect can
-    do with a spelling -- ignore it, use a builtin, mint a handle, model a
-    record, fall back to the opaque pointer, or refuse.
+    Seven outcomes, because that is how many distinct things the dialect can
+    do with a spelling -- ignore it, use a builtin, mint a handle, point at a
+    record, hold a record, fall back to the opaque pointer, or refuse.
 
-    The last two are both "nothing better is available" and are kept apart
-    because only one of them is an answer. A pointer the dialect cannot name
-    is still a pointer, and the floor describes it correctly. A *value* the
-    dialect cannot name is not a pointer at all, and describing it as one
-    gets its size, its lifetime and its calling convention wrong at once.
+    :attr:`RECORD` and :attr:`RECORD_BY_VALUE` are the same C declaration
+    reached two ways, and they are not interchangeable: one is memory the
+    caller owns and the callee reads or writes, the other is a value. Only
+    three records in ``cuda.h`` are ever passed both ways, but conflating
+    them makes the dialect state the wrong calling convention for whichever
+    one it guesses against.
+
+    :attr:`OPAQUE` and :attr:`UNSUPPORTED` are both "nothing better is
+    available" and are kept apart because only one of them is an answer. A
+    pointer the dialect cannot name is still a pointer, and the floor
+    describes it correctly. A *value* the dialect cannot name is not a
+    pointer at all, and describing it as one gets its size, its lifetime and
+    its calling convention wrong at once.
     """
 
     VOID = "void"
     BUILTIN = "builtin"
     HANDLE = "handle"
     RECORD = "record"
+    RECORD_BY_VALUE = "record_by_value"
     OPAQUE = "opaque"
     UNSUPPORTED = "unsupported"
 
@@ -337,8 +346,12 @@ class TypeMapper:
         self.typedefs = typedefs
         # Minted handle types: C++ record name -> mnemonic.
         self.handles: dict[str, str] = {}
-        # Referenced struct types: C name -> record name.
+        # Referenced struct types: C name -> record name. ``structs`` holds
+        # the pointer spelling, which is what all but three records in
+        # ``cuda.h`` are ever used as; ``struct_values`` holds the separate
+        # type minted for one passed by value.
         self.structs: dict[str, str] = {}
+        self.struct_values: dict[str, str] = {}
 
     # -- naming -----------------------------------------------------------
 
@@ -387,6 +400,28 @@ class TypeMapper:
             return self.ptr_type()
         self.handles.setdefault(record, record.lower())
         return f"{self.prefix}_{record}Type"
+
+    def struct_value_type(self, c_name: str) -> str:
+        """Type ref for a record the callee takes *by value*.
+
+        A second type beside the one :meth:`struct_type` mints, because the
+        two describe different things: ``CUmemLocation *`` is storage the
+        caller owns, ``CUmemLocation`` is a value. Modelling still goes
+        through :meth:`struct_type`, so the record's field closure is pulled
+        in once and both spellings refer to the same declaration.
+
+        Only reached for a record the header really does pass by value --
+        three of them in ``cuda.h``, each of which is also passed by pointer
+        somewhere else. A record passed *only* by value would also get the
+        pointer type, declared and unused; nothing in ``cuda.h`` does that,
+        and emitting a spare declaration is cheaper than a second closure.
+        """
+        ref = self.struct_type(c_name)
+        if not ref.endswith("Type") or ref == self.ptr_type():
+            return ref  # nothing nameable; struct_type already fell back
+        record = ref[len(self.prefix) + 1 : -len("Type")]
+        self.struct_values.setdefault(c_name, record)
+        return f"{self.prefix}_{record}ValueType"
 
     def struct_type(self, c_name: str) -> str:
         """Type ref for a named record, modelling it transitively if possible."""
@@ -667,7 +702,7 @@ class TypeMapper:
                 TypeKind.BUILTIN, norm, self._enum_width(norm)
             )
         if norm in self.records:
-            return Classification(TypeKind.RECORD, norm)
+            return Classification(TypeKind.RECORD_BY_VALUE, norm)
         # Everything above described the spelling. Reaching here means
         # nothing did, and it is being passed by value.
         return Classification(TypeKind.UNSUPPORTED, norm)
@@ -743,6 +778,8 @@ class TypeMapper:
             return self.ptr_type()
         if what.kind is TypeKind.HANDLE:
             return self.handle_type(what.subject)
+        if what.kind is TypeKind.RECORD_BY_VALUE:
+            return self.struct_value_type(what.subject)
         return self.struct_type(what.subject)
 
     def map_pointee(self, spelling: str) -> str:

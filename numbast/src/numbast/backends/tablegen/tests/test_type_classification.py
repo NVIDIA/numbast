@@ -20,6 +20,13 @@ from numbast.backends.tablegen.type_mapper import (
 )
 
 
+def _record(name: str = "AcmePlace_st"):
+    """A record declaration with no fields, which is all naming reads."""
+    return SimpleNamespace(
+        name=name, qual_name=name, fields=[], nested_records=[], is_union=False
+    )
+
+
 def _enum(underlying: str):
     """An enum declaration, reduced to the one field the mapper reads.
 
@@ -59,10 +66,12 @@ MAPPER = TypeMapper(
         ("float", TypeKind.BUILTIN, "float"),
         ("AcmeResult_enum", TypeKind.BUILTIN, "AcmeResult_enum"),
         ("void", TypeKind.VOID, "void"),
-        # A tag with a body is a record; the same tag behind a pointer is the
-        # same record, because the dialect models it by value either way.
-        ("AcmeDesc_st", TypeKind.RECORD, "AcmeDesc_st"),
+        # A tag with a body is one record reached two ways, and the two are
+        # not the same thing: behind a pointer it is memory the caller owns,
+        # by value it is a value. A record type denotes the pointer, which is
+        # what the header overwhelmingly uses it as.
         ("AcmeDesc_st *", TypeKind.RECORD, "AcmeDesc_st"),
+        ("AcmeDesc_st", TypeKind.RECORD_BY_VALUE, "AcmeDesc_st"),
         # A tag with no body, behind a pointer, is an opaque handle. This is
         # the only signal the header gives that it is one.
         ("AcmeStream_st *", TypeKind.HANDLE, "AcmeStream_st"),
@@ -179,3 +188,35 @@ def test_classifying_mints_nothing():
 
     assert mapper.handles == {}
     assert mapper.structs == {}
+
+
+def test_a_record_by_value_and_by_pointer_get_different_types():
+    """The same C declaration, two calling conventions, two types.
+
+    ``cuda.h`` passes ``CUmemLocation`` both ways. Collapsing them onto one
+    type makes the dialect state the wrong convention for whichever side it
+    guesses against, and no verifier can catch it because there is nothing
+    left to compare.
+    """
+    mapper = TypeMapper(
+        "Acme", struct_prefixes=["Acme"], records={"AcmePlace_st": _record()}
+    )
+
+    assert mapper.map("AcmePlace_st *") == "Acme_PlaceType"
+    assert mapper.map("AcmePlace_st") == "Acme_PlaceValueType"
+
+    # One declaration, so one modelled record; the value variant is tracked
+    # beside it rather than as a second record to walk.
+    assert mapper.structs == {"AcmePlace_st": "Place"}
+    assert mapper.struct_values == {"AcmePlace_st": "Place"}
+
+
+def test_by_value_naming_does_not_mint_a_type_nobody_asked_for():
+    """Asking only for the pointer leaves the value variant undeclared."""
+    mapper = TypeMapper(
+        "Acme", struct_prefixes=["Acme"], records={"AcmePlace_st": _record()}
+    )
+
+    mapper.map("AcmePlace_st *")
+
+    assert mapper.struct_values == {}

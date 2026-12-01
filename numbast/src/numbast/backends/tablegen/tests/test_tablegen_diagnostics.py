@@ -16,8 +16,10 @@ from types import SimpleNamespace
 import pytest
 
 from numbast.backends.tablegen import TableGenOptions
+from numbast.backends.tablegen.model import TypeSpec
 from numbast.backends.tablegen.plan import (
     DuplicateTypeMnemonicError,
+    _reject_duplicate_records,
     collect_types,
 )
 from numbast.backends.tablegen.type_mapper import (
@@ -124,6 +126,40 @@ def test_one_record_reached_twice_is_modelled_once():
     assert mapper.model_record(desc) == "Acme_DescType"
     assert mapper.model_record(desc) == "Acme_DescType"
     assert mapper.structs == {"AcmeDesc_st": "Desc"}
+
+
+def test_a_derived_name_landing_on_a_real_record_is_refused():
+    """The by-value suffix can collide with a record the header names.
+
+    ``cuda.h`` declares both ``CUlaunchAttribute`` and
+    ``CUlaunchAttributeValue``, so the value variant of the first is spelled
+    the same as the second. The mnemonic guard does not see it --
+    ``launchattribute_value`` and ``launchattributevalue`` differ -- and
+    TableGen would reject the duplicate ``def`` without naming either C
+    declaration.
+    """
+    types = [
+        TypeSpec(
+            record="LaunchAttributeValue",
+            mnemonic="launchattributevalue",
+            summary="CUlaunchAttributeValue_st (union)",
+            kind="record",
+        ),
+        TypeSpec(
+            record="LaunchAttributeValue",
+            mnemonic="launchattribute_value",
+            summary="CUlaunchAttribute_st passed by value",
+            kind="record_value",
+        ),
+    ]
+
+    with pytest.raises(DuplicateRecordNameError) as excinfo:
+        _reject_duplicate_records(types)
+
+    # Both C declarations, since the record name is what they share.
+    message = str(excinfo.value)
+    assert "CUlaunchAttributeValue_st (union)" in message
+    assert "CUlaunchAttribute_st passed by value" in message
 
 
 def test_a_record_behind_two_pointers_is_still_declared():

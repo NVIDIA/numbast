@@ -121,6 +121,13 @@ def Acme_OperandPtrType : Acme_Type<"OperandPtr", "operandptr"> {
   }];
 }
 
+def Acme_PlaceType : Acme_Type<"Place", "place"> {
+  let summary = "AcmePlace_st (struct)";
+  let description = [{
+    AcmePlace_st (struct)
+  }];
+}
+
 def Acme_StoreType : Acme_Type<"Store", "store"> {
   let summary = "AcmeStore_st (struct)";
   let description = [{
@@ -139,6 +146,20 @@ def Acme_StoreSlotType : Acme_Type<"StoreSlot", "storeslot"> {
   let summary = "AcmeStoreSlot_st (struct)";
   let description = [{
     AcmeStoreSlot_st (struct)
+  }];
+}
+
+def Acme_HandleValueType : Acme_Type<"HandleValue", "handle_value"> {
+  let summary = "AcmeHandle_st passed by value";
+  let description = [{
+    AcmeHandle_st passed by value
+  }];
+}
+
+def Acme_PlaceValueType : Acme_Type<"PlaceValue", "place_value"> {
+  let summary = "AcmePlace_st passed by value";
+  let description = [{
+    AcmePlace_st passed by value
   }];
 }
 

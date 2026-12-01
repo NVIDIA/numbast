@@ -156,3 +156,15 @@ typedef struct AcmeStoreArgs_st {
 } AcmeStoreArgs;
 
 extern AcmeResult acmeStoreOpen(AcmeStoreArgs *args);
+
+// The same record passed by value and by pointer. cuda.h does this with
+// CUmemLocation, CUipcEventHandle and CUipcMemHandle; the two spellings mean
+// different things -- a value, versus memory the caller owns -- and must not
+// collapse onto one type.
+typedef struct AcmePlace_st {
+  int kind;
+  int id;
+} AcmePlace;
+
+extern AcmeResult acmePlaceSet(AcmeStream stream, AcmePlace place);
+extern AcmeResult acmePlaceGet(AcmeStream stream, AcmePlace *place);
