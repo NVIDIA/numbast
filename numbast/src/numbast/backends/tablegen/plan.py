@@ -18,6 +18,7 @@ of the model together.
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 
 from numbast.backends.tablegen.config import OutParamPolicy, TableGenOptions
 from numbast.backends.tablegen.model import (
@@ -33,6 +34,7 @@ from numbast.backends.tablegen.type_mapper import (
     UnsupportedTypeError,
 )
 from numbast.intent_defs import ArgIntent
+from numbast.model import FunctionPlan
 
 __all__ = [
     "DuplicateTypeMnemonicError",
@@ -191,7 +193,9 @@ def _mapped(map_fn, spelling: str, where: str) -> str:
         raise unsupported.at(where) from None
 
 
-def _resolve_op(plan, options: TableGenOptions, mapper, typedefs) -> OpSpec:
+def _resolve_op(
+    plan: FunctionPlan, options: TableGenOptions, mapper, typedefs
+) -> OpSpec:
     """One curated entry point, with its types minted into ``mapper``."""
     decl = plan.decl
     tagged = classify_params(
@@ -411,7 +415,7 @@ def _reject_duplicate_mnemonics(types: list[TypeSpec]) -> None:
 
 
 def plan_dialect(
-    plans,
+    plans: Iterable[FunctionPlan],
     options: TableGenOptions,
     *,
     records: dict | None = None,
