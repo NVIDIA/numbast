@@ -20,7 +20,7 @@ _TYPES_HEADER = """\
 #define {guard}_TYPES_TD
 
 include "mlir/IR/AttrTypeBase.td"
-include "{dialect}_dialect/Dialect/{prefix}/IR/{prefix}Dialect.td"
+include "{ir_dir}/{prefix}Dialect.td"
 
 class {prefix}_Type<string name, string typeMnemonic>
     : TypeDef<{prefix}_Dialect, name> {{
@@ -48,7 +48,7 @@ def render_types_td(types, dialect: DialectSpec) -> str:
         _TYPES_HEADER.format(
             guard=dialect.guard,
             prefix=dialect.cpp_class_prefix,
-            dialect=dialect.name,
+            ir_dir=dialect.ir_dir,
         )
     ]
 

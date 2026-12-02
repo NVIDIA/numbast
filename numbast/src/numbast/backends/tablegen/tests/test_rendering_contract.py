@@ -41,8 +41,13 @@ from dataclasses import replace
 
 import pytest
 
-from numbast.backends.tablegen import render_dialect_files
-from numbast.backends.tablegen import dialect_td, ops_td, types_td
+from numbast.backends.tablegen import (
+    render_dialect_files,
+    render_dialect_tree,
+    render_scaffold_files,
+    td_directory,
+)
+from numbast.backends.tablegen import dialect_td, ops_td, scaffold, types_td
 from numbast.backends.tablegen.model import (
     DialectModel,
     DialectSpec,
@@ -308,7 +313,9 @@ def test_rendering_is_repeatable():
 
 
 @pytest.mark.parametrize(
-    "module", [dialect_td, types_td, ops_td], ids=lambda m: m.__name__
+    "module",
+    [dialect_td, types_td, ops_td, scaffold],
+    ids=lambda m: m.__name__,
 )
 def test_rendering_depends_on_nothing_but_the_model(module):
     """The renderers import the model and the standard library. That is all.
@@ -372,3 +379,168 @@ def test_a_description_cannot_close_its_own_block():
     assert "ends with } ] early" in rendered
     # One terminator, the real one.
     assert rendered.count("}]") == rendered.count("let description = [{")
+
+
+# --------------------------------------------------------------------------
+# The scaffold around THAT TableGen
+# --------------------------------------------------------------------------
+#
+# Not pinned character for character the way the ``.td`` files are. These
+# files are C++ and CMake, nobody reads a 300-line diff of them, and the
+# properties that matter are relational: the generators the build runs have
+# to be the ones whose output the C++ includes, and the library that gets
+# loaded has to leave MLIR undefined. So the tests below assert those
+# relations between the generated files rather than their text.
+
+SCAFFOLD_FILES = {
+    "CMakeLists.txt",
+    ".gitignore",
+    "include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt",
+    "include/widget_dialect/Dialect/Widget/IR/WidgetDialect.h",
+    "include/widget_dialect/Dialect/Widget/IR/WidgetTypes.h",
+    "include/widget_dialect/Dialect/Widget/IR/WidgetOps.h",
+    "lib/Dialect/Widget/IR/CMakeLists.txt",
+    "lib/Dialect/Widget/IR/WidgetDialect.cpp",
+    "lib/Dialect/Widget/IR/WidgetTypes.cpp",
+    "lib/Dialect/Widget/IR/WidgetOps.cpp",
+    "lib/CAPI/CMakeLists.txt",
+    "lib/CAPI/WidgetRegistration.cpp",
+}
+
+
+def test_the_scaffold_names_its_own_files():
+    assert set(render_scaffold_files(MODEL)) == SCAFFOLD_FILES
+
+
+def test_the_tree_puts_the_td_files_where_cmake_looks_for_them():
+    """The two halves have to agree on one directory.
+
+    ``include_cmakelists`` names its ``.td`` inputs relative to its own
+    directory, so a ``.td`` written anywhere else is a configure-time error
+    naming a file that was generated, which reads like a generator bug.
+    """
+    tree = render_dialect_tree(MODEL)
+    td_dir = td_directory(MODEL.dialect)
+
+    for name in render_dialect_files(MODEL):
+        assert f"{td_dir}/{name}" in tree
+    assert f"{td_dir}/CMakeLists.txt" in tree
+
+
+def test_every_inc_the_cpp_includes_is_one_the_build_generates():
+    """The seam between mlir-tblgen and the C++, checked in both directions.
+
+    This is the whole claim the scaffold makes. The C++ includes ``.inc``
+    files that exist only because a ``mlir_tablegen()`` line asked for them,
+    and nothing but agreement between two generated strings makes that true.
+    """
+    tree = render_dialect_tree(MODEL)
+    cmake = tree["include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt"]
+
+    generated = {
+        line.split("(")[1].split()[0]
+        for line in cmake.splitlines()
+        if line.startswith("mlir_tablegen(")
+    }
+
+    included = set()
+    for name, text in tree.items():
+        if not name.endswith((".h", ".cpp")):
+            continue
+        for line in text.splitlines():
+            if line.startswith('#include "') and line.rstrip().endswith(
+                '.inc"'
+            ):
+                included.add(line.split('"')[1].rsplit("/", 1)[-1])
+
+    assert included, "nothing included -- the test would pass vacuously"
+    assert included == generated
+
+
+def test_the_loadable_dialect_links_no_mlir():
+    """The single-copy rule, as a regression guard.
+
+    Linking MLIR into the dialect gives the process a second copy, and the
+    symptom is not a build failure or a crash: ``isa<>`` simply returns
+    false across the boundary. The obvious CMake spellings all do it --
+    ``add_mlir_library`` links the static archives out-of-tree -- so the
+    absence is worth asserting rather than trusting.
+    """
+    capi = render_scaffold_files(MODEL)["lib/CAPI/CMakeLists.txt"]
+
+    assert "add_mlir_library" not in capi
+    assert "LINK_LIBS" not in capi
+    assert "target_link_libraries" not in capi
+    # ...and the link it does produce has to be allowed to leave them out.
+    assert "-z,undefs" in capi
+
+
+def test_the_scaffold_takes_mlirs_own_compile_flags():
+    """MLIR is built ``-fno-rtti`` and emits no typeinfo.
+
+    A target that compiles with RTTI on references ``typeinfo for
+    mlir::Dialect``, links fine, and fails at ``dlopen``. The flags come
+    from ``llvm_update_compile_flags``, which ``add_mlir_library`` would
+    have called for us.
+    """
+    files = render_scaffold_files(MODEL)
+    for name in (
+        "lib/CAPI/CMakeLists.txt",
+        "lib/Dialect/Widget/IR/CMakeLists.txt",
+    ):
+        assert "llvm_update_compile_flags" in files[name]
+
+
+def test_initialize_registers_only_what_was_emitted():
+    """An empty vocabulary must not leave dangling references.
+
+    ``initialize()`` referencing a ``Types.cpp.inc`` that no generator
+    produced is a compile error in generated code. Analysis always emits the
+    opaque pointer type today, so nothing reaches this -- which is exactly
+    why the guard needs a test rather than an argument.
+    """
+    empty = render_scaffold_files(replace(MODEL, types=(), ops=()))
+
+    assert set(empty) == {
+        "CMakeLists.txt",
+        ".gitignore",
+        "include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt",
+        "include/widget_dialect/Dialect/Widget/IR/WidgetDialect.h",
+        "lib/Dialect/Widget/IR/CMakeLists.txt",
+        "lib/Dialect/Widget/IR/WidgetDialect.cpp",
+        "lib/CAPI/CMakeLists.txt",
+        "lib/CAPI/WidgetRegistration.cpp",
+    }
+
+    body = empty["lib/Dialect/Widget/IR/WidgetDialect.cpp"]
+    assert "Types.cpp.inc" not in body
+    assert "Ops.cpp.inc" not in body
+    assert "// Nothing registered yet." in body
+
+    cmake = empty["include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt"]
+    assert "WidgetTypes.td" not in cmake
+    assert "WidgetOps.td" not in cmake
+
+
+def test_the_scaffold_spells_the_namespace_the_dialect_td_does():
+    """One namespace, one spelling.
+
+    ``using namespace`` in the generated C++ has to name what TableGen
+    actually emitted; two derivations of it compile until they differ.
+    """
+    namespace = MODEL.dialect.cpp_namespace
+    assert f'let cppNamespace = "{namespace}";' in _DIALECT_TD
+
+    qualified = [
+        line.strip()
+        for text in render_scaffold_files(MODEL).values()
+        for line in text.splitlines()
+        if "::mlir::" in line
+    ]
+    assert qualified, "nothing qualified -- the test would pass vacuously"
+    for line in qualified:
+        assert namespace in line
+
+
+def test_scaffold_rendering_is_repeatable():
+    assert render_scaffold_files(MODEL) == render_scaffold_files(MODEL)

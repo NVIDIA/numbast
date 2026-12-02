@@ -39,6 +39,10 @@ from numbast.backends.tablegen.model import (
     TypeSpec,
 )
 from numbast.backends.tablegen.ops_td import render_ops_td
+from numbast.backends.tablegen.scaffold import (
+    render_scaffold_files,
+    td_directory,
+)
 from numbast.backends.tablegen.plan import (
     DuplicateTypeMnemonicError,
     classify_params,
@@ -71,9 +75,12 @@ __all__ = [
     "mnemonic_for",
     "plan_dialect",
     "render_dialect_files",
+    "render_dialect_tree",
     "render_dialect_td",
     "render_ops_td",
+    "render_scaffold_files",
     "render_types_td",
+    "td_directory",
     "typedef_facts",
 ]
 
@@ -91,3 +98,21 @@ def render_dialect_files(model: DialectModel) -> dict:
         f"{prefix}Types.td": render_types_td(model.types, dialect),
         f"{prefix}Ops.td": render_ops_td(model.ops, dialect),
     }
+
+
+def render_dialect_tree(model: DialectModel, *, has_shim: bool = False) -> dict:
+    """Everything a dialect is, by path relative to the output root.
+
+    The two halves are rendered apart and joined here rather than by whoever
+    writes the files out. Where the ``.td`` files sit is not a free choice:
+    the generated CMake runs mlir-tblgen in one named directory and the
+    generated C++ includes the results from one named path. A caller that
+    placed them itself would be making that decision a second time.
+    """
+    td_dir = td_directory(model.dialect)
+    tree = {
+        f"{td_dir}/{name}": text
+        for name, text in render_dialect_files(model).items()
+    }
+    tree.update(render_scaffold_files(model, has_shim=has_shim))
+    return tree

@@ -23,8 +23,8 @@ _OPS_HEADER = """\
 
 include "mlir/IR/OpBase.td"
 include "mlir/Interfaces/SideEffectInterfaces.td"
-include "{dialect}_dialect/Dialect/{prefix}/IR/{prefix}Dialect.td"
-include "{dialect}_dialect/Dialect/{prefix}/IR/{prefix}Types.td"
+include "{ir_dir}/{prefix}Dialect.td"
+include "{ir_dir}/{prefix}Types.td"
 
 class {prefix}_Op<string mnemonic, list<Trait> traits = []>
     : Op<{prefix}_Dialect, mnemonic, traits>;
@@ -76,7 +76,7 @@ def render_ops_td(ops, dialect: DialectSpec) -> str:
     fields = {
         "guard": dialect.guard,
         "prefix": dialect.cpp_class_prefix,
-        "dialect": dialect.name,
+        "ir_dir": dialect.ir_dir,
     }
     body = "\n".join(_render_one(op, dialect) for op in ops)
     return (
