@@ -79,8 +79,7 @@ typedef struct AcmeDesc_st {
   void (*onComplete)(void *userData);
 } AcmeDesc;
 
-extern AcmeResult acmeStreamConfigure(AcmeStream hStream,
-                                      const AcmeDesc *desc);
+extern AcmeResult acmeStreamConfigure(AcmeStream hStream, const AcmeDesc *desc);
 
 // Two unnamed structs under one parent, each reaching a *different* further
 // record. Nothing in the AST distinguishes siblings but their order, so if the
