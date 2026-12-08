@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 MLIR_PREFIX = "numbast/src/numbast/experimental/mlir/"
+TABLEGEN_PREFIX = "numbast/src/numbast/backends/tablegen/"
 
 RELEASE_METADATA_PATHS = {
     "VERSION",
@@ -17,7 +18,7 @@ RELEASE_METADATA_PATHS = {
     "docs/nv-versions.json",
 }
 
-BOTH_TEST_PATHS = RELEASE_METADATA_PATHS | {
+ALL_TEST_PATHS = RELEASE_METADATA_PATHS | {
     "numbast/src/numbast/__init__.py",
     "numbast/src/numbast/tools/static_binding_generator.py",
     "numbast/src/numbast/tools/config/shared.py",
@@ -28,15 +29,31 @@ BOTH_TEST_PATHS = RELEASE_METADATA_PATHS | {
     "numbast/pyproject.toml",
 }
 
-BOTH_TEST_PREFIXES = (
+ALL_TEST_PREFIXES = (
     ".github/workflows/",
     "ci/",
 )
 
 
-def classify_paths(paths: list[str]) -> tuple[bool, bool]:
+# TableGen consumes parsed declarations and the shared curation and model.
+TABLEGEN_DEPENDENCY_PATHS = {
+    "numbast/src/numbast/backends/__init__.py",
+    "numbast/src/numbast/curate.py",
+    "numbast/src/numbast/intent_defs.py",
+    "numbast/src/numbast/model.py",
+    "numbast/src/numbast/name_policy.py",
+    "numbast/src/numbast/tools/__init__.py",
+    "numbast/src/numbast/tools/config/__init__.py",
+    "numbast/src/numbast/tools/yaml_tags.py",
+}
+
+TABLEGEN_DEPENDENCY_PREFIXES = ("ast_canopy/", "conda/")
+
+
+def classify_paths(paths: list[str]) -> tuple[bool, bool, bool]:
     run_numba_cuda_tests = False
     run_mlir_tests = False
+    run_tablegen_tests = False
 
     for raw_path in paths:
         path = raw_path.strip()
@@ -45,40 +62,37 @@ def classify_paths(paths: list[str]) -> tuple[bool, bool]:
 
         if path.startswith(MLIR_PREFIX):
             run_mlir_tests = True
-        elif path in BOTH_TEST_PATHS or path.startswith(BOTH_TEST_PREFIXES):
+        elif path.startswith(TABLEGEN_PREFIX):
+            run_tablegen_tests = True
+        elif path in ALL_TEST_PATHS or path.startswith(ALL_TEST_PREFIXES):
             run_numba_cuda_tests = True
             run_mlir_tests = True
+            run_tablegen_tests = True
         else:
             run_numba_cuda_tests = True
+            if path in TABLEGEN_DEPENDENCY_PATHS or path.startswith(
+                TABLEGEN_DEPENDENCY_PREFIXES
+            ):
+                run_tablegen_tests = True
 
-    if not run_numba_cuda_tests and not run_mlir_tests:
-        run_numba_cuda_tests = True
-        run_mlir_tests = True
+    if not any((run_numba_cuda_tests, run_mlir_tests, run_tablegen_tests)):
+        return True, True, True
 
-    return run_numba_cuda_tests, run_mlir_tests
-
-
-def _write_github_output(
-    run_numba_cuda_tests: bool, run_mlir_tests: bool
-) -> None:
-    output_path = os.environ.get("GITHUB_OUTPUT")
-    if not output_path:
-        return
-
-    with Path(output_path).open("a", encoding="utf-8") as output_file:
-        output_file.write(
-            f"run_numba_cuda_tests={str(run_numba_cuda_tests).lower()}\n"
-        )
-        output_file.write(f"run_mlir_tests={str(run_mlir_tests).lower()}\n")
+    return run_numba_cuda_tests, run_mlir_tests, run_tablegen_tests
 
 
 def main() -> int:
-    paths = sys.stdin.read().splitlines()
-    run_numba_cuda_tests, run_mlir_tests = classify_paths(paths)
-
-    print(f"run_numba_cuda_tests={str(run_numba_cuda_tests).lower()}")
-    print(f"run_mlir_tests={str(run_mlir_tests).lower()}")
-    _write_github_output(run_numba_cuda_tests, run_mlir_tests)
+    flags = zip(
+        ("run_numba_cuda_tests", "run_mlir_tests", "run_tablegen_tests"),
+        classify_paths(sys.stdin.read().splitlines()),
+    )
+    output = "".join(
+        f"{name}={str(enabled).lower()}\n" for name, enabled in flags
+    )
+    print(output, end="")
+    if output_path := os.environ.get("GITHUB_OUTPUT"):
+        with Path(output_path).open("a", encoding="utf-8") as output_file:
+            output_file.write(output)
     return 0
 
 
