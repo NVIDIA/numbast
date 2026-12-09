@@ -10,27 +10,22 @@ mlir-tblgen's output references, the ``initialize()`` that registers the types
 and ops, a C entry point so the dialect can be loaded by ``ctypes``, and the
 CMake that runs mlir-tblgen and links the result.
 
-None of it depends on the library being bound -- every file here is a function
-of the model's dialect spec and of whether there is anything to register --
-which is exactly why it is worth generating rather than copying by hand into
-each new dialect.
+Every file here is a function of the model's dialect spec and of whether
+there is anything to register. Nothing depends on the library being bound.
 
-Rendered from the model for the same reason the ``.td`` files are. The include
-paths here have to be the ones the ``.td`` files already ``include``, the
-namespace has to be the one TableGen emitted, and the CMake has to run exactly
-the generators whose output the C++ includes. Each of those is one fact with
-several readers, so each is read from :class:`DialectSpec` rather than spelled
-again here.
+Three facts cross the boundary between these files and the ``.td`` files:
+the include root, the C++ namespace, and which artifacts exist. All three
+are read from :class:`DialectSpec` and from ``model.types``/``model.ops``,
+because the generated C++ has to name what mlir-tblgen actually emitted.
 
 The link model
 --------------
-The library this CMake declares deliberately leaves MLIR's core symbols
-**undefined**, to be resolved at ``dlopen`` time against the MLIR already
-loaded in the host process. Linking MLIR in here would create a second copy,
-and because MLIR identifies a type by the address of a per-type static, two
-copies are two disjoint type universes: a dialect registered through one is
-absent from the other, ``isa<>`` across the boundary is false, and nothing
-crashes.
+The library this CMake declares leaves MLIR's core symbols **undefined**, to
+be resolved at ``dlopen`` time against the MLIR already loaded in the host
+process. Linking MLIR in here creates a second copy, and because MLIR
+identifies a type by the address of a per-type static, two copies are two
+disjoint type universes: a dialect registered through one is absent from the
+other, ``isa<>`` across the boundary is false, and nothing crashes.
 """
 
 from numbast.backends.tablegen.model import DialectModel, DialectSpec
@@ -38,19 +33,11 @@ from numbast.backends.tablegen.model import DialectModel, DialectSpec
 __all__ = ["render_scaffold_files"]
 
 
-def render_scaffold_files(
-    model: DialectModel, *, has_shim: bool = False
-) -> dict:
+def render_scaffold_files(model: DialectModel) -> dict:
     """Every non-TableGen file of a generated dialect, by relative path.
 
-    Keyed by path rather than by bare name, unlike
-    :func:`render_dialect_files`, because these span four directories and the
-    paths are not incidental: CMake descends into them by name and the C++
-    includes them by name.
-
-    ``has_shim`` adds the runtime subdirectory. It is a parameter rather than
-    a property of the model because the model does not describe a shim yet;
-    when it does, this should read it from there.
+    Keyed by path rather than by name: CMake descends into these directories
+    by name and the C++ includes across them by name.
     """
     dialect = model.dialect
     prefix = dialect.cpp_class_prefix
@@ -62,8 +49,7 @@ def render_scaffold_files(
     capi = "lib/CAPI"
 
     tree = {
-        "CMakeLists.txt": _top_cmakelists(dialect, has_shim=has_shim),
-        ".gitignore": "build/\n",
+        "CMakeLists.txt": _top_cmakelists(dialect),
         f"{ir}/CMakeLists.txt": _include_cmakelists(
             dialect, has_types=has_types, has_ops=has_ops
         ),
@@ -84,20 +70,14 @@ def render_scaffold_files(
     if has_ops:
         tree[f"{ir}/{prefix}Ops.h"] = _ops_h(dialect, has_types=has_types)
         tree[f"{lib}/{prefix}Ops.cpp"] = _ops_cpp(dialect)
-    if has_shim:
-        tree[f"lib/Runtime/{prefix}/CMakeLists.txt"] = _runtime_cmakelists(
-            dialect
-        )
-
     return tree
 
 
 def td_directory(dialect: DialectSpec) -> str:
     """Where :func:`render_dialect_files`' output belongs in this tree.
 
-    The two halves are rendered separately and written by one caller, so the
-    directory the CMake runs mlir-tblgen in is stated here rather than left
-    for that caller to match by hand.
+    ``_include_cmakelists`` names its ``.td`` inputs relative to this
+    directory, so a ``.td`` written elsewhere is a configure-time error.
     """
     return f"include/{dialect.ir_dir}"
 
@@ -125,9 +105,8 @@ def _dialect_cpp(
     """``initialize()`` registering whatever was emitted.
 
     The ``GET_TYPEDEF_LIST`` / ``GET_OP_LIST`` include-as-list idiom is how
-    MLIR expects a dialect to enumerate its own contents. The guards are not
-    hypothetical bookkeeping: ``initialize()`` must not reference a
-    ``Types.cpp.inc`` that no generator was asked to produce.
+    MLIR expects a dialect to enumerate its own contents. The guards keep
+    ``initialize()`` from referencing a ``.cpp.inc`` no generator produced.
     """
     prefix = dialect.cpp_class_prefix
     includes, blocks = [], []
@@ -186,14 +165,10 @@ def _types_h(dialect: DialectSpec) -> str:
 
 
 def _types_cpp(dialect: DialectSpec) -> str:
-    """Includes matter here.
-
-    Because the dialect sets ``useDefaultTypePrinterParser``, mlir-tblgen also
+    """The dialect sets ``useDefaultTypePrinterParser``, so mlir-tblgen also
     emits the dispatching ``parseType``/``printType`` into this ``.cpp.inc``.
-    Those reference ``mlir::OptionalParseResult``, ``mlir::AsmPrinter`` and
-    ``mlir::DialectAsmParser``, which live in ``DialectImplementation.h``.
-    Without it the build fails on incomplete types inside generated code,
-    which reads like a generator bug.
+    Those need ``DialectImplementation.h`` for ``mlir::OptionalParseResult``,
+    ``mlir::AsmPrinter`` and ``mlir::DialectAsmParser``.
     """
     prefix = dialect.cpp_class_prefix
     return f"""#include "{dialect.ir_dir}/{prefix}Types.h"
@@ -301,26 +276,16 @@ extern "C" void {name}RegisterAndLoad(MlirContext context) {{
 
 
 def _capi_cmakelists(dialect: DialectSpec) -> str:
-    """The loadable dialect, and the one file here that must not use CMake's
-    obvious spelling.
+    """The loadable dialect: the dialect's objects and the C entry point in
+    one shared library, with MLIR left undefined.
 
-    Not ``add_mlir_library``, and no MLIR in ``LINK_LIBS``. Both would link
-    MLIR's static archives in and give the process a second copy, which is
-    the failure the module docstring describes. It is worth being explicit
-    about why the obvious spelling is wrong, because it fails in the two ways
-    that are hardest to attribute: ``MLIRConfig.cmake`` does not export
-    ``MLIR_LINK_MLIR_DYLIB`` to out-of-tree users, so even
-    ``mlir_target_link_libraries`` quietly takes the static branch
-    (llvm-project#197175, fixed after the pin we build against); and a second
-    copy does not crash, it just makes ``isa<>`` false across the boundary.
-    What is observed instead, if anything is, is a registration abort from a
-    dialect neither copy agrees it owns.
+    Neither ``add_mlir_library`` nor ``mlir_target_link_libraries`` can be
+    used here. ``MLIRConfig.cmake`` does not export ``MLIR_LINK_MLIR_DYLIB``
+    to out-of-tree users, so both take the static branch and link MLIR's
+    archives in (llvm-project#197175, fixed after the commit we pin).
 
-    So the dialect's objects and the C entry point are linked into one shared
-    library with MLIR left **undefined**, resolved at ``dlopen`` against the
-    core already in the host process. Default visibility for the same reason:
-    the symbols have to be mutually visible to a context created by somebody
-    else's bindings.
+    Default visibility because the symbols have to be visible to a context
+    created by another party's bindings.
     """
     prefix = dialect.cpp_class_prefix
     return f"""# Auto-generated. Do not edit by hand.
@@ -336,11 +301,8 @@ set_target_properties({prefix}Dialect PROPERTIES
   POSITION_INDEPENDENT_CODE ON
 )
 
-# Undefined MLIR symbols are the design, so say so to the linker.
-# HandleLLVMOptions, which the top-level CMakeLists includes to get MLIR's
-# compile settings, puts -Wl,-z,defs on every shared library. That is a good
-# default and exactly wrong here: it rejects the link this library is
-# supposed to produce. Overriding it is why this target is hand-rolled.
+# HandleLLVMOptions puts -Wl,-z,defs on every shared library, which rejects
+# the undefined MLIR symbols this library exists to leave undefined.
 target_link_options({prefix}Dialect PRIVATE "LINKER:-z,undefs")
 llvm_update_compile_flags({prefix}Dialect)
 """
@@ -349,9 +311,8 @@ llvm_update_compile_flags({prefix}Dialect)
 # -- CMake -----------------------------------------------------------------
 
 
-def _top_cmakelists(dialect: DialectSpec, *, has_shim: bool) -> str:
+def _top_cmakelists(dialect: DialectSpec) -> str:
     prefix = dialect.cpp_class_prefix
-    runtime = f"add_subdirectory(lib/Runtime/{prefix})\n" if has_shim else ""
     return f"""# Auto-generated. Do not edit by hand.
 cmake_minimum_required(VERSION 3.20)
 project({dialect.include_root}_project LANGUAGES C CXX)
@@ -381,7 +342,7 @@ include_directories(${{CMAKE_CURRENT_BINARY_DIR}}/include)
 add_subdirectory(include/{dialect.ir_dir})
 add_subdirectory(lib/Dialect/{prefix}/IR)
 add_subdirectory(lib/CAPI)
-{runtime}"""
+"""
 
 
 def _include_cmakelists(
@@ -425,12 +386,7 @@ def _lib_cmakelists(
 ) -> str:
     """The dialect's own translation units, as objects rather than a library.
 
-    They are compiled here and linked exactly once, into the shared object in
-    ``lib/CAPI``. Making this a library of its own would invite linking MLIR
-    into it, which is the one thing that must not happen -- see the note
-    there. ``add_dependencies`` rather than ``DEPENDS``: without it the
-    compiler can start before mlir-tblgen has written the ``.inc`` these
-    include.
+    They are linked exactly once, into the shared object in ``lib/CAPI``.
     """
     prefix = dialect.cpp_class_prefix
     sources = [f"{prefix}Dialect.cpp"]
@@ -456,30 +412,8 @@ add_dependencies({prefix}DialectObjects
   {indent.join(depends)}
 )
 
-# Takes MLIR's RTTI, exception and warning settings. add_mlir_library would
-# have done this; a hand-rolled target has to ask. Skipping it builds and
-# links cleanly and then fails at dlopen with an undefined
-# `typeinfo for mlir::Dialect`, because MLIR is built -fno-rtti and emits
-# none, while this object compiled with RTTI on and referenced it.
+# MLIR is built -fno-rtti and emits no typeinfo. Without this the objects
+# compile with RTTI on, reference `typeinfo for mlir::Dialect`, link
+# cleanly, and fail at dlopen. add_mlir_library would have applied it.
 llvm_update_compile_flags({prefix}DialectObjects)
-"""
-
-
-def _runtime_cmakelists(dialect: DialectSpec) -> str:
-    """Builds the shim SHARED so the ExecutionEngine can ``dlopen`` it.
-
-    Default visibility because the JIT resolves ``_<symbol>`` through the
-    process symbol table; hiding them would make the JIT fail to find the very
-    functions this exists to provide.
-    """
-    prefix = dialect.cpp_class_prefix
-    return f"""# Auto-generated. Do not edit by hand.
-
-add_library({prefix}Shim SHARED {prefix}Shim.cpp)
-set_target_properties({prefix}Shim PROPERTIES
-  CXX_VISIBILITY_PRESET default
-  POSITION_INDEPENDENT_CODE ON
-)
-target_include_directories({prefix}Shim PUBLIC ${{CMAKE_CURRENT_SOURCE_DIR}})
-target_link_libraries({prefix}Shim PUBLIC ${{CMAKE_DL_LIBS}})
 """

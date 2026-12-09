@@ -310,6 +310,7 @@ def test_rendering_is_repeatable():
     anything if it stays on that side.
     """
     assert render_dialect_files(MODEL) == render_dialect_files(MODEL)
+    assert render_scaffold_files(MODEL) == render_scaffold_files(MODEL)
 
 
 @pytest.mark.parametrize(
@@ -394,7 +395,6 @@ def test_a_description_cannot_close_its_own_block():
 
 SCAFFOLD_FILES = {
     "CMakeLists.txt",
-    ".gitignore",
     "include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt",
     "include/widget_dialect/Dialect/Widget/IR/WidgetDialect.h",
     "include/widget_dialect/Dialect/Widget/IR/WidgetTypes.h",
@@ -457,33 +457,22 @@ def test_every_inc_the_cpp_includes_is_one_the_build_generates():
     assert included == generated
 
 
-def test_the_loadable_dialect_links_no_mlir():
-    """The single-copy rule, as a regression guard.
+def test_the_loadable_dialect_is_built_to_share_one_mlir():
+    """Both halves of the link model, which fail silently if lost.
 
-    Linking MLIR into the dialect gives the process a second copy, and the
-    symptom is not a build failure or a crash: ``isa<>`` simply returns
-    false across the boundary. The obvious CMake spellings all do it --
-    ``add_mlir_library`` links the static archives out-of-tree -- so the
-    absence is worth asserting rather than trusting.
+    Linking MLIR in gives the process a second copy, where ``isa<>`` is
+    false across the boundary and nothing crashes. Compiling with RTTI on
+    against an ``-fno-rtti`` MLIR links cleanly and fails at ``dlopen``.
+    Neither shows up as a build error, so both are asserted.
     """
-    capi = render_scaffold_files(MODEL)["lib/CAPI/CMakeLists.txt"]
+    files = render_scaffold_files(MODEL)
+    capi = files["lib/CAPI/CMakeLists.txt"]
 
     assert "add_mlir_library" not in capi
     assert "LINK_LIBS" not in capi
     assert "target_link_libraries" not in capi
-    # ...and the link it does produce has to be allowed to leave them out.
     assert "-z,undefs" in capi
 
-
-def test_the_scaffold_takes_mlirs_own_compile_flags():
-    """MLIR is built ``-fno-rtti`` and emits no typeinfo.
-
-    A target that compiles with RTTI on references ``typeinfo for
-    mlir::Dialect``, links fine, and fails at ``dlopen``. The flags come
-    from ``llvm_update_compile_flags``, which ``add_mlir_library`` would
-    have called for us.
-    """
-    files = render_scaffold_files(MODEL)
     for name in (
         "lib/CAPI/CMakeLists.txt",
         "lib/Dialect/Widget/IR/CMakeLists.txt",
@@ -503,7 +492,6 @@ def test_initialize_registers_only_what_was_emitted():
 
     assert set(empty) == {
         "CMakeLists.txt",
-        ".gitignore",
         "include/widget_dialect/Dialect/Widget/IR/CMakeLists.txt",
         "include/widget_dialect/Dialect/Widget/IR/WidgetDialect.h",
         "lib/Dialect/Widget/IR/CMakeLists.txt",
@@ -540,7 +528,3 @@ def test_the_scaffold_spells_the_namespace_the_dialect_td_does():
     assert qualified, "nothing qualified -- the test would pass vacuously"
     for line in qualified:
         assert namespace in line
-
-
-def test_scaffold_rendering_is_repeatable():
-    assert render_scaffold_files(MODEL) == render_scaffold_files(MODEL)
