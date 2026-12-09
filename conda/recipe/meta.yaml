@@ -53,6 +53,8 @@ outputs:
     test:
       imports:
         - ast_canopy
+      commands:
+        - test -f "$(clang++ -print-resource-dir)/include/__clang_cuda_runtime_wrapper.h"
       files:
         - lib/libastcanopy.so
     about:

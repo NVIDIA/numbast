@@ -17,7 +17,7 @@ if [[ ! -f "${llvm_dir}/LLVMConfig.cmake" || ! -f "${clang_dir}/ClangConfig.cmak
     cd "${SRC_DIR}"
     export GITHUB_WORKSPACE="${SRC_DIR}"
     export LLVM_INSTALL_DIR="${llvm_prefix}"
-    export CMAKE_EXTRA_ARGS="-DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF"
+    export CMAKE_EXTRA_ARGS="-DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_LIBPFM=OFF"
     bash ci/llvm-build-static.sh
   )
 fi
