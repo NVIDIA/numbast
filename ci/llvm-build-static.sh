@@ -7,8 +7,8 @@ set -euo pipefail
 
 ROOT_DIR="${GITHUB_WORKSPACE}"
 SRC_DIR="${ROOT_DIR}/llvm/llvm"
-BUILD_DIR="${ROOT_DIR}/build-static"
-INSTALL_DIR="${ROOT_DIR}/llvm-install"
+BUILD_DIR="${LLVM_BUILD_DIR:-${ROOT_DIR}/build-static}"
+INSTALL_DIR="${LLVM_INSTALL_DIR:-${ROOT_DIR}/llvm-install}"
 
 if [[ ! -d "${SRC_DIR}" ]]; then
   echo "Error: expected to find LLVM source at ${SRC_DIR}. Run this from the llvm-project root." >&2

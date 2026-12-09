@@ -8,6 +8,12 @@ string(STRIP ${_version_raw} _version)
 
 project(astcanopy VERSION ${_version} LANGUAGES C CXX)
 
+option(AST_CANOPY_HIDE_LLVM_SYMBOLS "Export only the native AST Canopy API" OFF)
+if(AST_CANOPY_HIDE_LLVM_SYMBOLS AND
+   (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT LLVM_LINKAGE STREQUAL "STATIC"))
+  message(FATAL_ERROR "AST_CANOPY_HIDE_LLVM_SYMBOLS requires static LLVM on Linux")
+endif()
+
 # Prevent C++ modules from being scanned (not used in this project).
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
@@ -15,8 +21,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Define the sources to compile for astcanopy here.
-add_library(astcanopy SHARED
+# The Conda Python module embeds the parser so Clang and LLVM references
+# in the binding code are resolved inside the same shared object.
+if(AST_CANOPY_EMBED_PARSER)
+  set(astcanopy_library_type STATIC)
+else()
+  set(astcanopy_library_type SHARED)
+endif()
+
+add_library(astcanopy ${astcanopy_library_type}
             src/ast_canopy.cpp
             src/enum.cpp
             src/class_template.cpp
@@ -65,8 +78,14 @@ include(ast_canopy_llvm)
 
 set(CLANG_LIBRARY_DIR ${CLANG_INSTALL_PREFIX}/lib)
 
-target_include_directories(astcanopy PUBLIC ${CLANG_INCLUDE_DIRS}
-                                      PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# The isolated Conda library must not expose the private build prefix in
+# its installed CMake target. Native clients supply their own Clang headers.
+if(AST_CANOPY_HIDE_LLVM_SYMBOLS)
+  target_include_directories(astcanopy PUBLIC "$<BUILD_INTERFACE:${CLANG_INCLUDE_DIRS}>")
+else()
+  target_include_directories(astcanopy PUBLIC ${CLANG_INCLUDE_DIRS})
+endif()
+target_include_directories(astcanopy PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                                       PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/detail/>
                                       INTERFACE $<INSTALL_INTERFACE:include>)
 
@@ -82,6 +101,16 @@ target_compile_options(astcanopy PRIVATE -frtti)
 ast_canopy_target_link_clang(astcanopy)
 
 set_property(TARGET astcanopy PROPERTY POSITION_INDEPENDENT_CODE ON)
+
+if(AST_CANOPY_EMBED_PARSER)
+  return()
+endif()
+
+if(AST_CANOPY_HIDE_LLVM_SYMBOLS)
+  set(export_map "${CMAKE_CURRENT_SOURCE_DIR}/cmake/astcanopy.exports")
+  target_link_options(astcanopy PRIVATE "LINKER:--version-script=${export_map}")
+  set_property(TARGET astcanopy APPEND PROPERTY LINK_DEPENDS "${export_map}")
+endif()
 
 # For distro-independent install dirs
 include(GNUInstallDirs)
