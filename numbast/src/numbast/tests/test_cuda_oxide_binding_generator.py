@@ -18,6 +18,7 @@ from numbast.cuda_oxide_binding_model import CudaOxideBindingPlan
 from numbast.errors import CudaOxideBindingError
 from numbast.tools.config.cuda_oxide import CudaOxideConfig
 from numbast.tools.cuda_oxide_binding_generator import (
+    _write_text_atomic,
     generate_cuda_oxide_bindings,
     render_cuda_oxide_bindings,
     verify_symbol_inventory,
@@ -497,6 +498,17 @@ def test_failed_rustfmt_leaves_existing_outputs_intact(
 
     assert rust_path.read_text() == "previous Rust"
     assert manifest_path.read_text() == "previous manifest"
+
+
+def test_failed_atomic_write_removes_temporary_file(tmp_path):
+    rust_path = tmp_path / "bindings.rs"
+    rust_path.write_text("previous Rust", encoding="utf-8")
+
+    with pytest.raises(UnicodeEncodeError):
+        _write_text_atomic(rust_path, "\ud800")
+
+    assert rust_path.read_text(encoding="utf-8") == "previous Rust"
+    assert list(tmp_path.iterdir()) == [rust_path]
 
 
 @pytest.mark.parametrize(

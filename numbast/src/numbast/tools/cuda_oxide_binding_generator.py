@@ -107,8 +107,8 @@ def _write_text_atomic(path: Path, contents: str):
             prefix=f".{path.name}.",
             delete=False,
         ) as temporary:
-            temporary.write(contents)
             temporary_path = temporary.name
+            temporary.write(contents)
         # NamedTemporaryFile defaults to owner-only permissions. Generated
         # source and manifests are ordinary build artifacts and should remain
         # readable when copied into a package or checked into source control.
