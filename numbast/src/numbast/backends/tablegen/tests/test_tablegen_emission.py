@@ -30,7 +30,7 @@ from numbast.backends.tablegen import (
     TableGenOptions,
     header_facts,
     plan_dialect,
-    render_dialect_files,
+    render_dialect_tree,
 )
 from numbast.curate import plan_functions
 
@@ -67,9 +67,30 @@ def decls():
     return parse_declarations_from_source(HEADER, [HEADER], "sm_80")
 
 
+#: Every file the backend writes, in the layout it writes them in. Listed
+#: rather than derived so that a file appearing or disappearing is a diff in
+#: this test, not a silently larger ``expected/``.
+EXPECTED_FILES = (
+    "CMakeLists.txt",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeDialect.h",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeDialect.td",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeOps.h",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeOps.td",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeTypes.h",
+    "include/acme_dialect/Dialect/Acme/IR/AcmeTypes.td",
+    "include/acme_dialect/Dialect/Acme/IR/CMakeLists.txt",
+    "lib/CAPI/AcmeRegistration.cpp",
+    "lib/CAPI/CMakeLists.txt",
+    "lib/Dialect/Acme/IR/AcmeDialect.cpp",
+    "lib/Dialect/Acme/IR/AcmeOps.cpp",
+    "lib/Dialect/Acme/IR/AcmeTypes.cpp",
+    "lib/Dialect/Acme/IR/CMakeLists.txt",
+)
+
+
 @pytest.fixture(scope="module")
 def generated(decls):
-    """The dialect this backend emits for ``driverlike.h``, by file name."""
+    """The dialect this backend emits for ``driverlike.h``, by path."""
     facts = header_facts(decls)
     plans = plan_functions(
         decls.functions,
@@ -80,24 +101,27 @@ def generated(decls):
         skip_non_device=False,
     )
 
-    return render_dialect_files(plan_dialect(plans, OPTIONS, **facts))
+    return render_dialect_tree(plan_dialect(plans, OPTIONS, **facts))
 
 
-@pytest.mark.parametrize(
-    "filename", ["AcmeDialect.td", "AcmeTypes.td", "AcmeOps.td"]
-)
+@pytest.mark.parametrize("filename", EXPECTED_FILES)
 def test_emission_matches_expected(generated, filename):
     path = os.path.join(EXPECTED, filename)
     actual = generated[filename]
 
     if REGEN:
-        os.makedirs(EXPECTED, exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as handle:
             handle.write(actual)
         return
 
     with open(path) as handle:
         assert actual == handle.read()
+
+
+def test_nothing_is_emitted_that_expected_does_not_show(generated):
+    """``expected/`` is the whole output, not a sample of it."""
+    assert sorted(generated) == sorted(EXPECTED_FILES)
 
 
 def test_curation_supplies_the_exposed_names(decls):
