@@ -791,9 +791,11 @@ def ruff_format_binding_file(binding_file_path: str):
 )
 @click.option(
     "-fmt",
-    "--run-ruff-format",
+    "--run-format",
     type=bool,
     default=True,
+    show_default=True,
+    help="Format generated Python with Ruff.",
 )
 @click.option(
     "-noraise",
@@ -805,7 +807,7 @@ def static_binding_generator(
     ctx,
     cfg_path,
     output_dir,
-    run_ruff_format,
+    run_format,
     bypass_parse_error,
 ):
     """
@@ -813,7 +815,6 @@ def static_binding_generator(
 
     CFG_PATH: Path to the configuration file in YAML format.
     OUTPUT_DIR: Path to the output directory where the processed files will be saved.
-    RUN_RUFF_FORMAT: Run ruff format on the generated binding file.
     BYPASS_PARSE_ERROR: Bypass parse error and continue generating bindings.
     """
     # Reached only when this driver is invoked directly, since the dispatcher
@@ -840,7 +841,7 @@ def static_binding_generator(
         bypass_parse_error=bypass_parse_error,
     )
 
-    if run_ruff_format:
+    if run_format:
         spec = importlib.util.find_spec("ruff")
         if spec is None:
             warnings.warn("Ruff is not on the system. Formatting skipped.")

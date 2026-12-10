@@ -40,8 +40,8 @@ the backend registry for all selection and imports.
 Strict parsing is the default. ``CUDA Oxide.Bypass Parse Errors: true`` enables
 recovery; an explicitly supplied ``-noraise true`` or ``-noraise false`` overrides
 that setting. Pair recovery with an exact symbol inventory to catch omissions.
-The shared ``-fmt`` option applies only to Python output and has no effect on
-Rust output.
+The CLI formats generated Rust with ``rustfmt`` when it is available on
+``PATH``. Use ``--run-format false`` (or ``-fmt false``) to skip formatting.
 
 Outputs and verification
 ------------------------

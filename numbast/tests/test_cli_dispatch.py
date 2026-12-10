@@ -23,7 +23,7 @@ def _stamp_reporting_generator():
     @click.pass_context
     @click.option("--cfg-path", type=str, required=True)
     @click.option("--output-dir", type=str, required=True)
-    @click.option("-fmt", "--run-ruff-format", type=bool, default=True)
+    @click.option("-fmt", "--run-format", type=bool, default=True)
     @click.option("-noraise", "--bypass-parse-error", type=bool, default=False)
     def generator(ctx, **options):
         click.echo(json.dumps(sorted(params_the_user_set(ctx))))
@@ -43,11 +43,12 @@ def _dispatch_to(monkeypatch, generator):
     ("optional_argv", "also_stamped"),
     [
         ([], []),
-        (["-fmt", "false"], ["run_ruff_format"]),
+        (["-fmt", "false"], ["run_format"]),
+        (["--run-format", "false"], ["run_format"]),
         (["-noraise", "true"], ["bypass_parse_error"]),
         (
             ["-fmt", "false", "-noraise", "true"],
-            ["bypass_parse_error", "run_ruff_format"],
+            ["bypass_parse_error", "run_format"],
         ),
     ],
 )
@@ -106,7 +107,7 @@ def test_both_entry_points_stamp_the_same_options(tmp_path, monkeypatch):
     assert json.loads(direct.output) == [
         "cfg_path",
         "output_dir",
-        "run_ruff_format",
+        "run_format",
     ]
 
 
@@ -151,7 +152,7 @@ def test_dispatch_forwards_options(tmp_path, monkeypatch, config, backend):
             f"--cfg-path={config_path}",
             "--output-dir",
             str(tmp_path),
-            "-fmt",
+            "--run-format",
             "false",
             "-noraise",
             "true",
@@ -163,7 +164,7 @@ def test_dispatch_forwards_options(tmp_path, monkeypatch, config, backend):
     assert json.loads(result.output) == {
         "cfg_path": str(config_path),
         "output_dir": str(tmp_path),
-        "run_ruff_format": False,
+        "run_format": False,
         "bypass_parse_error": True,
     }
 
@@ -237,3 +238,4 @@ runpy.run_module('numbast', run_name='__main__')
     )
     assert result.returncode == 0, result.stderr
     assert "--cfg-path" in result.stdout
+    assert "--run-format" in result.stdout

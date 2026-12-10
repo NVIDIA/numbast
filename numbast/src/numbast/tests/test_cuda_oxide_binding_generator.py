@@ -384,11 +384,25 @@ def test_round_one_ignores_numba_argument_intents(config):
     assert CudaOxideConfig(raw).output_name == config.output_name
 
 
-@pytest.mark.parametrize("entry_point", ["dispatcher", "dedicated"])
+@pytest.mark.parametrize(
+    ("entry_point", "format_option"),
+    [
+        ("dispatcher", None),
+        ("dispatcher", "--run-format"),
+        ("dedicated", None),
+        ("dedicated", "-fmt"),
+    ],
+)
 @pytest.mark.parametrize("backend", ["cuda-oxide", ["cuda-oxide"]])
 @pytest.mark.parametrize("bypass_override", [None, False, True])
 def test_shared_yaml_generates_rust_with_independent_output(
-    config, tmp_path, monkeypatch, entry_point, backend, bypass_override
+    config,
+    tmp_path,
+    monkeypatch,
+    entry_point,
+    format_option,
+    backend,
+    bypass_override,
 ):
     from numbast.tools import cuda_oxide_binding_generator as generator
 
@@ -401,9 +415,24 @@ def test_shared_yaml_generates_rust_with_independent_output(
     config_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     parsed = declarations(functions=[function("library_copy", "int")])
 
-    def generate(config, output_dir, config_path):
+    rustfmt = tmp_path / "rustfmt"
+    rustfmt.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        'assert sys.argv[1:] == ["--edition", "2024", "--emit", "stdout"]\n'
+        'sys.stdout.write(sys.stdin.read() + "// formatted by rustfmt\\n")\n',
+        encoding="utf-8",
+    )
+    rustfmt.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    def generate(config, output_dir, config_path, *, run_format):
         return generate_cuda_oxide_bindings(
-            config, output_dir, config_path=config_path, declarations=parsed
+            config,
+            output_dir,
+            config_path=config_path,
+            declarations=parsed,
+            run_format=run_format,
         )
 
     monkeypatch.setattr(generator, "generate_cuda_oxide_bindings", generate)
@@ -413,20 +442,61 @@ def test_shared_yaml_generates_rust_with_independent_output(
         command = generator.cuda_oxide_binding_generator
 
     argv = ["--cfg-path", str(config_path), "--output-dir", str(tmp_path)]
+    if format_option is not None:
+        argv.extend([format_option, "false"])
     if bypass_override is not None:
         argv.extend(["-noraise", str(bypass_override).lower()])
     result = CliRunner().invoke(command, argv)
 
     assert result.exit_code == 0, result.output
     rust_path = tmp_path / "bindings.rs"
-    assert "pub fn library_copy() -> i32;" in rust_path.read_text()
+    rust = rust_path.read_text()
+    assert "pub fn library_copy() -> i32;" in rust
+    assert ("// formatted by rustfmt" in rust) is (format_option is None)
     manifest = json.loads((tmp_path / "bindings.manifest.json").read_text())
+    command = manifest["generator"]["generation_command"]
+    if format_option is not None:
+        assert command[-2:] == ["--run-format", "false"]
     assert manifest["artifacts"]["rust_module"] == str(rust_path)
     assert manifest["symbols"][0]["native_name"] == "library_copy"
     assert manifest["source"]["parser"]["bypass_parse_errors"] is (
         True if bypass_override is None else bypass_override
     )
     assert not (tmp_path / "python_bindings.py").exists()
+
+
+def test_missing_rustfmt_warns_and_writes_bindings(
+    config, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.warns(UserWarning, match="rustfmt is not on PATH"):
+        rust_path, _ = generate_cuda_oxide_bindings(
+            config, tmp_path, declarations=declarations(), run_format=True
+        )
+    assert Path(rust_path).is_file()
+
+
+def test_failed_rustfmt_leaves_existing_outputs_intact(
+    config, tmp_path, monkeypatch
+):
+    rustfmt = tmp_path / "rustfmt"
+    rustfmt.write_text("#!/bin/sh\necho 'invalid Rust' >&2\nexit 1\n")
+    rustfmt.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    rust_path = tmp_path / config.output_name
+    manifest_path = tmp_path / config.manifest_name
+    rust_path.write_text("previous Rust")
+    manifest_path.write_text("previous manifest")
+
+    with pytest.raises(
+        CudaOxideBindingError, match="rustfmt failed: invalid Rust"
+    ):
+        generate_cuda_oxide_bindings(
+            config, tmp_path, declarations=declarations(), run_format=True
+        )
+
+    assert rust_path.read_text() == "previous Rust"
+    assert manifest_path.read_text() == "previous manifest"
 
 
 @pytest.mark.parametrize(

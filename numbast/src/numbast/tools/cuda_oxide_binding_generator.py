@@ -8,7 +8,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import tempfile
+import warnings
 from collections.abc import Iterable
 from dataclasses import asdict
 from importlib import metadata
@@ -271,6 +274,8 @@ def make_manifest(
     rust_output: str,
     constants: list[dict[str, str]],
     config_path: str | None = None,
+    *,
+    run_format: bool = True,
 ) -> dict[str, Any]:
     symbols = []
     for function in plan.functions:
@@ -314,6 +319,7 @@ def make_manifest(
                     config_path,
                     "--output-dir",
                     str(Path(rust_output).parent),
+                    *([] if run_format else ["--run-format", "false"]),
                 ]
                 if config_path is not None
                 else None
@@ -382,11 +388,31 @@ def make_manifest(
     return manifest
 
 
+def _rustfmt_source(source: str) -> str:
+    rustfmt = shutil.which("rustfmt")
+    if rustfmt is None:
+        warnings.warn("rustfmt is not on PATH. Formatting skipped.")
+        return source
+
+    result = subprocess.run(
+        [rustfmt, "--edition", "2024", "--emit", "stdout"],
+        input=source,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    if result.returncode:
+        details = result.stderr.strip() or f"exit code {result.returncode}"
+        raise CudaOxideBindingError([f"rustfmt failed: {details}"])
+    return result.stdout
+
+
 def generate_cuda_oxide_bindings(
     config: CudaOxideConfig,
     output_dir: str | os.PathLike[str],
     config_path: str | None = None,
     declarations: Any | None = None,
+    *,
+    run_format: bool = False,
 ) -> tuple[str, str]:
     """Parse, model, render, and write Rust bindings plus their manifest."""
 
@@ -416,9 +442,16 @@ def generate_cuda_oxide_bindings(
     rust_path = output_directory / output_name
     manifest_path = output_directory / config.manifest_name
     manifest = make_manifest(
-        plan, config, str(rust_path), constants, config_path=config_path
+        plan,
+        config,
+        str(rust_path),
+        constants,
+        config_path=config_path,
+        run_format=run_format,
     )
 
+    if run_format:
+        rendered = _rustfmt_source(rendered)
     _write_text_atomic(rust_path, rendered)
     _write_text_atomic(
         manifest_path, json.dumps(manifest, indent=2, sort_keys=True) + "\n"
@@ -440,10 +473,11 @@ def generate_cuda_oxide_bindings(
 )
 @click.option(
     "-fmt",
-    "--run-ruff-format",
+    "--run-format",
     type=bool,
     default=True,
-    help="Ruff formatting applies only to Python output; ignored for Rust.",
+    show_default=True,
+    help="Format generated Rust with rustfmt.",
 )
 @click.option(
     "-noraise",
@@ -456,7 +490,7 @@ def cuda_oxide_binding_generator(
     ctx,
     cfg_path: str,
     output_dir: str,
-    run_ruff_format: bool,
+    run_format: bool,
     bypass_parse_error: bool,
 ):
     """Generate direct Rust device bindings and a versioned link manifest."""
@@ -466,7 +500,7 @@ def cuda_oxide_binding_generator(
         if "bypass_parse_error" in params_the_user_set(ctx):
             config.bypass_parse_error = bypass_parse_error
         rust_path, manifest_path = generate_cuda_oxide_bindings(
-            config, output_dir, config_path=cfg_path
+            config, output_dir, config_path=cfg_path, run_format=run_format
         )
     except (
         CudaOxideBindingError,
