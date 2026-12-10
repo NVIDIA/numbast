@@ -119,7 +119,8 @@ def resolve_backend_name(config_dict: dict | None) -> str:
         If a name is given that is not registered. This is deliberately an
         error rather than a fallback to the default: a typo in ``Backend``
         would otherwise generate a complete set of bindings for the wrong
-        backend, which looks like success.
+        backend, which looks like success. Also raised if a legacy MLIR
+        selector is enabled without a named backend.
     MultipleBackendsError
         If more than one name is given. Taking the first would be the same
         "looks like success" failure, so say so instead.
@@ -128,6 +129,12 @@ def resolve_backend_name(config_dict: dict | None) -> str:
 
     names = _as_name_list(config_dict.get(BACKEND_CONFIG_KEY))
     if not names:
+        for key in ("MLIR Backend", "mlir_backend"):
+            if config_dict.get(key) is True:
+                raise BackendNotFoundError(
+                    f'Configuration option "{key}" no longer selects a backend. '
+                    f'Use "{BACKEND_CONFIG_KEY}: {NUMBA_CUDA_MLIR}" instead.'
+                )
         return DEFAULT_BACKEND
     if len(names) > 1:
         raise MultipleBackendsError(

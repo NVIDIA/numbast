@@ -116,6 +116,12 @@ def test_both_entry_points_stamp_the_same_options(tmp_path, monkeypatch):
         ("{}", "numbast.tools"),
         ("Backend: numba-cuda", "numbast.tools"),
         ("Backend: numba-cuda-mlir", "numbast.experimental.mlir.tools"),
+        ("MLIR Backend: false", "numbast.tools"),
+        ("mlir_backend: false", "numbast.tools"),
+        (
+            "MLIR Backend: true\nBackend: numba-cuda-mlir",
+            "numbast.experimental.mlir.tools",
+        ),
         ("Backend: [numba-cuda-mlir]", "numbast.experimental.mlir.tools"),
         (
             'Backend: !numbast_join ["numba-cuda", "-mlir"]',
@@ -167,6 +173,10 @@ def test_dispatch_forwards_options(tmp_path, monkeypatch, config, backend):
     [
         ("Backend: nonesuch", "--cfg-path"),
         ("Backend: [numba-cuda, cuda-oxide]", "--cfg-path"),
+        ("MLIR Backend: true", "Backend: numba-cuda-mlir"),
+        ("mlir_backend: true", "Backend: numba-cuda-mlir"),
+        ("MLIR Backend: true\nBackend: null", "Backend: numba-cuda-mlir"),
+        ("mlir_backend: true\nBackend: []", "Backend: numba-cuda-mlir"),
     ],
 )
 def test_an_unusable_backend_fails_before_importing_one(
