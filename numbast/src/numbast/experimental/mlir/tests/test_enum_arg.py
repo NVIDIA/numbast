@@ -30,7 +30,9 @@ def _sample_enums():
     device_types_h = Path(cudart_folder) / "device_types.h"
     files_to_retain = [str(p), str(device_types_h)]
     # Clang's CUDA wrapper can open the header through the toolkit symlink.
-    toolkit_header = Path(get_cuda_path_for_clang()) / "include" / "device_types.h"
+    toolkit_header = (
+        Path(get_cuda_path_for_clang()) / "include" / "device_types.h"
+    )
     if (
         toolkit_header != device_types_h
         and toolkit_header.is_file()
@@ -89,7 +91,9 @@ def test_cudaRoundMode_arg(enum_bindings, func_bindings, shim_writer):
     test_cudaRoundMode = [
         f for f in func_bindings if f.__name__ == "test_cudaRoundMode"
     ][0]
-    cudaRoundMode = [e for e in enum_bindings if e.__name__ == "cudaRoundMode"][0]
+    cudaRoundMode = [e for e in enum_bindings if e.__name__ == "cudaRoundMode"][
+        0
+    ]
 
     @cuda.jit(link=shim_writer.links())
     def kernel(out):
