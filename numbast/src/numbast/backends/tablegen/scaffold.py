@@ -107,6 +107,10 @@ def _dialect_cpp(
     The ``GET_TYPEDEF_LIST`` / ``GET_OP_LIST`` include-as-list idiom is how
     MLIR expects a dialect to enumerate its own contents. The guards keep
     ``initialize()`` from referencing a ``.cpp.inc`` no generator produced.
+
+    Types register before ops because an op signature names a type. The
+    includes are sorted instead, since clang-format sorts them and the
+    expected output is checked in.
     """
     prefix = dialect.cpp_class_prefix
     includes, blocks = [], []
@@ -128,7 +132,7 @@ def _dialect_cpp(
             "      >();"
         )
 
-    includes_block = "\n".join(includes)
+    includes_block = "\n".join(sorted(includes))
     if includes_block:
         includes_block += "\n"
     body = "\n".join(blocks) or "  // Nothing registered yet."

@@ -1,6 +1,6 @@
 #include "acme_dialect/Dialect/Acme/IR/AcmeDialect.h"
-#include "acme_dialect/Dialect/Acme/IR/AcmeTypes.h"
 #include "acme_dialect/Dialect/Acme/IR/AcmeOps.h"
+#include "acme_dialect/Dialect/Acme/IR/AcmeTypes.h"
 
 using namespace mlir;
 using namespace ::mlir::acme;
