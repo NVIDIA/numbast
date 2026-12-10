@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-import os
 import ctypes
+from pathlib import Path
 
 import numpy as np
 
@@ -12,6 +12,7 @@ from numba_cuda_mlir import types
 from cuda.pathfinder import find_nvidia_header_directory
 
 from ast_canopy import parse_declarations_from_source
+from ast_canopy.api import get_cuda_path_for_clang
 from numbast.experimental.mlir import (
     bind_cxx_enums,
     bind_cxx_functions,
@@ -23,13 +24,21 @@ import pytest
 
 @pytest.fixture
 def _sample_enums():
-    DATA_FOLDER = os.path.join(os.path.dirname(__file__), "data")
-    p = os.path.join(DATA_FOLDER, "sample_enum.cuh")
+    p = Path(__file__).with_name("data") / "sample_enum.cuh"
 
     cudart_folder = find_nvidia_header_directory("cudart")
-    device_types_h = os.path.join(cudart_folder, "device_types.h")
+    device_types_h = Path(cudart_folder) / "device_types.h"
+    files_to_retain = [str(p), str(device_types_h)]
+    # Clang's CUDA wrapper can open the header through the toolkit symlink.
+    toolkit_header = Path(get_cuda_path_for_clang()) / "include" / "device_types.h"
+    if (
+        toolkit_header != device_types_h
+        and toolkit_header.is_file()
+        and toolkit_header.samefile(device_types_h)
+    ):
+        files_to_retain.append(str(toolkit_header))
     decls = parse_declarations_from_source(
-        p, [p, device_types_h], "sm_80", verbose=True
+        str(p), files_to_retain, "sm_80", verbose=True
     )
     funcs = decls.functions
     enums = decls.enums
@@ -80,9 +89,7 @@ def test_cudaRoundMode_arg(enum_bindings, func_bindings, shim_writer):
     test_cudaRoundMode = [
         f for f in func_bindings if f.__name__ == "test_cudaRoundMode"
     ][0]
-    cudaRoundMode = [e for e in enum_bindings if e.__name__ == "cudaRoundMode"][
-        0
-    ]
+    cudaRoundMode = [e for e in enum_bindings if e.__name__ == "cudaRoundMode"][0]
 
     @cuda.jit(link=shim_writer.links())
     def kernel(out):
