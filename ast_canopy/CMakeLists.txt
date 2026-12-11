@@ -31,7 +31,10 @@ target_link_libraries(pylibastcanopy
   PRIVATE pybind11::headers
   PUBLIC astcanopy::astcanopy)
 
-install(TARGETS pylibastcanopy LIBRARY DESTINATION ast_canopy)
+install(TARGETS pylibastcanopy
+  LIBRARY DESTINATION ast_canopy
+  COMPONENT astcanopy-py
+)
 
 # Ensure header shims are shipped inside the wheel under:
 #   site-packages/ast_canopy/shim_include/
@@ -40,4 +43,5 @@ install(TARGETS pylibastcanopy LIBRARY DESTINATION ast_canopy)
 install(
   DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/ast_canopy/shim_include
   DESTINATION ast_canopy
+  COMPONENT astcanopy-py
 )

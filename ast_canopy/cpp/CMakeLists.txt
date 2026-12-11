@@ -86,12 +86,15 @@ install(TARGETS astcanopy
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILE_SET public_headers
+  COMPONENT astcanopy-cpp
 )
 
 install(EXPORT astcanopy-targets
   FILE astcanopy-config.cmake
   NAMESPACE astcanopy::
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy)
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy
+  COMPONENT astcanopy-cpp
+)
 
 include(CMakePackageConfigHelpers)
 
@@ -101,4 +104,6 @@ write_basic_package_version_file(
   COMPATIBILITY SameMajorVersion)
 
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/astcanopy-config-version.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy)
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy
+  COMPONENT astcanopy-cpp
+)
