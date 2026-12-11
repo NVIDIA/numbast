@@ -27,18 +27,18 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/styles/nvidia-sphinx-theme.css?v=933278ad" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
 
 
@@ -49,7 +49,7 @@
     <script src="_static/copybutton.js?v=35a8b989"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'static';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nvidia.github.io/numbast/nv-versions.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -813,6 +813,22 @@ output.</p>
 </pre></div>
 </div>
 </dd>
+<dt><code class="docutils literal notranslate"><span class="pre">Include</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">object</span></code></span></dt><dd><p>Function names to bind, to the exclusion of all others. Empty or absent means no allowlist is applied, not that
+nothing is bound. A name appearing in both Include and Exclude is excluded.</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p>
+<p>Constraints:</p>
+<ul class="simple">
+<li><p>No unspecified sub-keys</p></li>
+</ul>
+<p>Example:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">Include</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">Function</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuInit</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuStreamCreate</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuStreamDestroy_v2</span>
+</pre></div>
+</div>
+</dd>
 <dt><code class="docutils literal notranslate"><span class="pre">Clang</span> <span class="pre">Include</span> <span class="pre">Paths</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">array</span></code></span></dt><dd><p>Additional include search paths for Clang parsing.</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
 <p>Constraints:</p>
@@ -1000,6 +1016,23 @@ invocation to emit Rust.</p>
 </div>
 </dd>
 </dl>
+<p class="rubric"><code class="docutils literal notranslate"><span class="pre">Include</span></code></p>
+<dl>
+<dt><code class="docutils literal notranslate"><span class="pre">Function</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">array</span></code></span></dt><dd><p>Function names to bind. Intended for large C APIs, where naming the few hundred entry points in scope is practical
+and enumerating the rest under Exclude is not.</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
+<p>Constraints:</p>
+<ul class="simple">
+<li><p>Item type: <code class="docutils literal notranslate"><span class="pre">string</span></code></p></li>
+</ul>
+<p>Example:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">Function</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuInit</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuDeviceGetCount</span>
+</pre></div>
+</div>
+</dd>
+</dl>
 <p class="rubric"><code class="docutils literal notranslate"><span class="pre">API</span> <span class="pre">Prefix</span> <span class="pre">Removal</span></code></p>
 <dl>
 <dt><code class="docutils literal notranslate"><span class="pre">Function</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">oneOf(string,</span> <span class="pre">array)</span></code></span></dt><dd><p>Prefix(es) removed from generated function names.</p>
@@ -1065,17 +1098,6 @@ not build them.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">Symbol</span> <span class="pre">Inventory</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">string</span></code></span></dt><dd><p>Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is present on
 only one side.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">Type</span> <span class="pre">Aliases</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">object</span></code></span></dt><dd><p>Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p>
-<p>Example:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">Type Aliases</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">nvshmem_team_t</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">int</span>
-</pre></div>
-</div>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">Constants</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">object</span></code></span></dt><dd><p>Typed literal constants missing from the parsed AST.</p>
-<p>Default: <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">Bypass</span> <span class="pre">Parse</span> <span class="pre">Errors</span></code><span class="classifier"><code class="docutils literal notranslate"><span class="pre">boolean</span></code></span></dt><dd><p>Continue after recoverable Clang parser errors. Strict parsing is the default. Pair recovery mode with an exact
 Symbol Inventory to detect parser omissions.</p>
@@ -1180,6 +1202,28 @@ Symbol Inventory to detect parser omissions.</p>
 <span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Struct names to exclude.</span>
 <span class="w">        </span><span class="nt">examples</span><span class="p">:</span>
 <span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"__InternalState"</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">Include</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">object</span>
+<span class="w">    </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+<span class="w">    </span><span class="nt">additionalProperties</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">    </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
+<span class="w">      </span><span class="no">Function names to bind, to the exclusion of all others. Empty or absent means no allowlist is applied, not that</span>
+<span class="w">      </span><span class="no">nothing is bound. A name appearing in both Include and Exclude is excluded.</span>
+
+<span class="w">    </span><span class="nt">examples</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">Function</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"cuInit"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"cuStreamCreate"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"cuStreamDestroy_v2"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">properties</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">Function</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">array</span>
+<span class="w">        </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="w">        </span><span class="nt">items</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
+<span class="w">          </span><span class="no">Function names to bind. Intended for large C APIs, where naming the few hundred entry points in scope is</span>
+<span class="w">          </span><span class="no">practical and enumerating the rest under Exclude is not.</span>
+
+<span class="w">        </span><span class="nt">examples</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"cuInit"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"cuDeviceGetCount"</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">Clang Include Paths</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">array</span>
 <span class="w">    </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
@@ -1394,31 +1438,6 @@ Symbol Inventory to detect parser omissions.</p>
 <span class="w">          </span><span class="no">Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is</span>
 <span class="w">          </span><span class="no">present on only one side.</span>
 
-<span class="w">      </span><span class="nt">Type Aliases</span><span class="p">:</span>
-<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">object</span>
-<span class="w">        </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
-<span class="w">        </span><span class="nt">additionalProperties</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
-<span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
-<span class="w">          </span><span class="no">Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.</span>
-
-<span class="w">        </span><span class="nt">examples</span><span class="p">:</span>
-<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">nvshmem_team_t</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">int</span>
-<span class="w">      </span><span class="nt">Constants</span><span class="p">:</span>
-<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">object</span>
-<span class="w">        </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
-<span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Typed literal constants missing from the parsed AST.</span>
-<span class="w">        </span><span class="nt">additionalProperties</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">object</span>
-<span class="w">          </span><span class="nt">additionalProperties</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<span class="w">          </span><span class="nt">required</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Type</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">Value</span><span class="p p-Indicator">]</span>
-<span class="w">          </span><span class="nt">properties</span><span class="p">:</span>
-<span class="w">            </span><span class="nt">Type</span><span class="p">:</span>
-<span class="w">              </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
-<span class="w">              </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">C scalar type or configured C type alias.</span>
-<span class="w">            </span><span class="nt">Value</span><span class="p">:</span>
-<span class="w">              </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">integer</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">boolean</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">string</span><span class="p p-Indicator">]</span>
-<span class="w">              </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Integer or Boolean literal; expressions are rejected.</span>
 <span class="w">      </span><span class="nt">Bypass Parse Errors</span><span class="p">:</span>
 <span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boolean</span>
 <span class="w">        </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
@@ -1520,8 +1539,8 @@ Symbol Inventory to detect parser omissions.</p>
   
 
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
 
   <footer class="bd-footer">

@@ -27,18 +27,18 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/styles/nvidia-sphinx-theme.css?v=933278ad" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
 
 
@@ -49,7 +49,7 @@
     <script src="_static/copybutton.js?v=35a8b989"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'cuda_oxide';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nvidia.github.io/numbast/nv-versions.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.10.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -663,10 +663,6 @@ external CUDA LTOIR artifacts.</p>
 <span class="w">  </span><span class="nt">LTOIR Inputs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">lib/device_api.ltoir</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">Manifest Name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bindings.manifest.json</span>
 <span class="w">  </span><span class="nt">Symbol Inventory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">build/device_api.symbols</span>
-<span class="w">  </span><span class="nt">Type Aliases</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">library_handle_t</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unsigned long long</span>
-<span class="w">  </span><span class="nt">Constants</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">LIBRARY_DEFAULT_HANDLE</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">Type</span><span class="p">:</span><span class="w"> </span><span class="nv">library_handle_t</span><span class="p p-Indicator">,</span><span class="nt"> Value</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">Backend:</span> <span class="pre">[cuda-oxide]</span></code> also selects the backend. A single invocation generates
@@ -683,8 +679,8 @@ the backend registry for all selection and imports.</p>
 <p>Strict parsing is the default. <code class="docutils literal notranslate"><span class="pre">CUDA</span> <span class="pre">Oxide.Bypass</span> <span class="pre">Parse</span> <span class="pre">Errors:</span> <span class="pre">true</span></code> enables
 recovery; an explicitly supplied <code class="docutils literal notranslate"><span class="pre">-noraise</span> <span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">-noraise</span> <span class="pre">false</span></code> overrides
 that setting. Pair recovery with an exact symbol inventory to catch omissions.
-The shared <code class="docutils literal notranslate"><span class="pre">-fmt</span></code> option applies only to Python output and has no effect on
-Rust output.</p>
+The CLI formats generated Rust with <code class="docutils literal notranslate"><span class="pre">rustfmt</span></code> when it is available on
+<code class="docutils literal notranslate"><span class="pre">PATH</span></code>. Use <code class="docutils literal notranslate"><span class="pre">--run-format</span> <span class="pre">false</span></code> (or <code class="docutils literal notranslate"><span class="pre">-fmt</span> <span class="pre">false</span></code>) to skip formatting.</p>
 </section>
 <section id="outputs-and-verification">
 <h2>Outputs and verification<a class="headerlink" href="#outputs-and-verification" title="Link to this heading">#</a></h2>
@@ -696,13 +692,10 @@ as missing at generation time. Numbast does not build or link those inputs.</p>
 selected public API, as one symbol per line or an <code class="docutils literal notranslate"><span class="pre">nm</span></code>-style listing. Missing,
 unexpected, or malformed symbols fail generation before either output is
 written. Each output is replaced atomically.</p>
-<p>Global scalar <code class="docutils literal notranslate"><span class="pre">const</span></code> and <code class="docutils literal notranslate"><span class="pre">constexpr</span></code> declarations from retained headers
-are emitted automatically when using AST Canopy’s global constant collection.
-Initializer expressions are evaluated by Clang. Parsed enum members are also
-emitted automatically. Their values do not need to be repeated in YAML.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Type</span> <span class="pre">Aliases</span></code> maps C names to C type spellings. <code class="docutils literal notranslate"><span class="pre">Constants</span></code> supplies typed
-integer or Boolean literals absent from the AST; expressions are rejected.
-Generated declarations are raw unsafe device calls. The binding plan enforces
+<p>The generator reads typedefs used by the selected API from the parsed headers.
+It also emits enum members and supported global scalar <code class="docutils literal notranslate"><span class="pre">const</span></code> and
+<code class="docutils literal notranslate"><span class="pre">constexpr</span></code> declarations. Clang evaluates global initializers.</p>
+<p>Generated declarations are raw unsafe device calls. The binding plan enforces
 its supported C ABI types and target architecture restrictions.</p>
 </section>
 </section>
@@ -776,8 +769,8 @@ its supported C ABI types and target architecture restrictions.</p>
   
 
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
 
   <footer class="bd-footer">
