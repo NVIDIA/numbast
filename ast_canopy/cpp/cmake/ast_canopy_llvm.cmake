@@ -23,10 +23,12 @@ endfunction()
 
 function(ast_canopy_target_link_clang library_target)
   # Check that we are getting the linkage requested for Clang and LLVM
-  set(_clang_targets
+  set(_clang_targets_public
+    clangAST
+  )
+  set(_clang_targets_private
     clangTooling
     clangASTMatchers
-    clangAST
     clangBasic
     clangFrontend
     clangSerialization
@@ -39,7 +41,10 @@ function(ast_canopy_target_link_clang library_target)
     clangLex
   )
 
-  target_link_libraries(${library_target} PRIVATE ${_clang_targets})
+  target_link_libraries(${library_target}
+    PUBLIC ${_clang_targets_public}
+    PRIVATE ${_clang_targets_private}
+  )
 
   if(NOT DEFINED LLVM_LINKAGE OR NOT LLVM_LINKAGE)
     message(STATUS "LLVM_LINKAGE is not defined, using SHARED")
