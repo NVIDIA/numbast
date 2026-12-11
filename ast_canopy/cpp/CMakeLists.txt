@@ -16,31 +16,34 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Define the sources to compile for astcanopy here.
-add_library(astcanopy SHARED
-            src/ast_canopy.cpp
-            src/enum.cpp
-            src/class_template.cpp
-            src/field.cpp
-            src/function.cpp
-            src/function_template.cpp
-            src/method.cpp
-            src/param_var.cpp
-            src/record.cpp
-            src/template.cpp
-            src/template_param.cpp
-            src/type.cpp
-            src/typedef.cpp
-            src/evaluated_const_decl.cpp
-            src/class_template_specialization.cpp
-            src/detail/matchers/function_matcher.cpp
-            src/detail/matchers/record_matcher.cpp
-            src/detail/matchers/typedef_matcher.cpp
-            src/detail/matchers/function_template_matcher.cpp
-            src/detail/matchers/class_template_matcher.cpp
-            src/detail/matchers/enum_matcher.cpp
-            src/detail/matchers/constant_vardecl_matcher.cpp
-            src/detail/matchers/class_template_partial_specialization_matcher.cpp
-            src/detail/matchers/class_template_specialization_matcher.cpp)
+add_library(astcanopy
+  src/ast_canopy.cpp
+  src/enum.cpp
+  src/class_template.cpp
+  src/field.cpp
+  src/function.cpp
+  src/function_template.cpp
+  src/method.cpp
+  src/param_var.cpp
+  src/record.cpp
+  src/template.cpp
+  src/template_param.cpp
+  src/type.cpp
+  src/typedef.cpp
+  src/evaluated_const_decl.cpp
+  src/class_template_specialization.cpp
+  src/detail/matchers/function_matcher.cpp
+  src/detail/matchers/record_matcher.cpp
+  src/detail/matchers/typedef_matcher.cpp
+  src/detail/matchers/function_template_matcher.cpp
+  src/detail/matchers/class_template_matcher.cpp
+  src/detail/matchers/enum_matcher.cpp
+  src/detail/matchers/constant_vardecl_matcher.cpp
+  src/detail/matchers/class_template_partial_specialization_matcher.cpp
+  src/detail/matchers/class_template_specialization_matcher.cpp
+)
+
+add_library(astcanopy::astcanopy ALIAS astcanopy)
 
 # Define the public headers for astcanopy here.
 target_sources(astcanopy
