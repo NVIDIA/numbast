@@ -146,11 +146,17 @@ jobs:
           echo "GIT_DESCRIBE_TAG: ${GIT_DESCRIBE_TAG}"
           echo "git describe: $(git describe)"
           echo "git count commits since tag: $(git rev-list ${GIT_DESCRIBE_TAG}..HEAD --count)"
+      - name: Cache static LLVM
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/numbast-conda-llvm
+          key: conda-static-llvm-${{ matrix.ARCH }}|${{ hashFiles('ci/llvm-build-static.sh', 'conda/recipe/meta.yaml', 'conda/recipe/build-astcanopy.sh', 'conda/recipe/conda_build_config.yaml') }}
       - name: Build Conda Package
         run: ${{ inputs.script }}
         env:
           GH_TOKEN: ${{ github.token }}
           PYTHON_VERSION: ${{ matrix.PY_VER }}
+          AST_CANOPY_STATIC_LLVM_PREFIX: ${{ runner.temp }}/numbast-conda-llvm
       - name: Upload conda repo
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

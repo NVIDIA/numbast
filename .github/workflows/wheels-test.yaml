@@ -148,7 +148,13 @@ jobs:
             fi
           done
           if [[ "${TEST_BACKEND}" == "mlir" ]]; then
-            python -m pip install numba-cuda-mlir
+            mlir_requirement=numba-cuda-mlir
+            if [[ "$(uname -m)" == "aarch64" ]]; then
+              # 0.6.1 exports an LLVM table that interposes on the AST Canopy wheel.
+              # Fixed upstream in NVIDIA/numba-cuda-mlir#494.
+              mlir_requirement='numba-cuda-mlir!=0.6.1'
+            fi
+            python -m pip install "${mlir_requirement}"
             python -m pip uninstall -y numba-cuda
             python -m pip show numba-cuda && exit 1 || true
             python -c "import numba_cuda_mlir"

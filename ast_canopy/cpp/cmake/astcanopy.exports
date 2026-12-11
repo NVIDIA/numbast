@@ -1,0 +1,11 @@
+/* SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+{
+  global:
+    _ZN10ast_canopy*;      /* Functions, methods, and data. */
+    _ZNK10ast_canopy*;     /* Const methods. */
+    _ZT[ISV]N10ast_canopy*; /* Typeinfo, type names, and vtables. */
+  local:
+    *;
+};
