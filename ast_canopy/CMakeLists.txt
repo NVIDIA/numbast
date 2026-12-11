@@ -18,7 +18,17 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(pybind11 CONFIG REQUIRED)
-find_package(astcanopy ${_version} REQUIRED)
+option(AST_CANOPY_EMBED_PARSER "Embed the static parser in the Python extension" OFF)
+if(AST_CANOPY_EMBED_PARSER)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT LLVM_LINKAGE STREQUAL "STATIC")
+    message(FATAL_ERROR "AST_CANOPY_EMBED_PARSER requires static LLVM on Linux")
+  endif()
+  add_subdirectory(cpp)
+  set(astcanopy_target astcanopy)
+else()
+  find_package(astcanopy ${_version} REQUIRED)
+  set(astcanopy_target astcanopy::astcanopy)
+endif()
 
 python_add_library(pylibastcanopy MODULE ast_canopy/pylibastcanopy.cpp WITH_SOABI)
 
@@ -29,7 +39,13 @@ target_compile_options(pylibastcanopy PRIVATE -frtti)
 
 target_link_libraries(pylibastcanopy
   PRIVATE pybind11::headers
-  PUBLIC astcanopy::astcanopy)
+  PRIVATE ${astcanopy_target})
+
+if(AST_CANOPY_EMBED_PARSER)
+  set(export_map "${CMAKE_CURRENT_SOURCE_DIR}/cpp/cmake/pylibastcanopy.exports")
+  target_link_options(pylibastcanopy PRIVATE "LINKER:--version-script=${export_map}")
+  set_property(TARGET pylibastcanopy APPEND PROPERTY LINK_DEPENDS "${export_map}")
+endif()
 
 install(TARGETS pylibastcanopy LIBRARY DESTINATION ast_canopy)
 
