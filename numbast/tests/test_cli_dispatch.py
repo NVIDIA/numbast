@@ -113,7 +113,12 @@ def test_both_entry_points_stamp_the_same_options(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     ("config", "backend"),
     [
-        ("{}", "numbast.tools"),
+        (
+            "{}",
+            "numbast.experimental.mlir.tools"
+            if sys.version_info >= (3, 15)
+            else "numbast.tools",
+        ),
         ("Backend: numba-cuda", "numbast.tools"),
         ("Backend: numba-cuda-mlir", "numbast.experimental.mlir.tools"),
         ("Backend: [numba-cuda-mlir]", "numbast.experimental.mlir.tools"),
