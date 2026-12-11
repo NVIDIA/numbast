@@ -9,10 +9,13 @@ set -euo pipefail
 rapids-logger "Starting Conda Package Test"
 
 TEST_BACKEND=${TEST_BACKEND:-numba-cuda}
-if [[ "${TEST_BACKEND}" != "numba-cuda" ]] && [[ "${TEST_BACKEND}" != "mlir" ]]; then
-  echo "Unsupported TEST_BACKEND='${TEST_BACKEND}'. Expected 'numba-cuda' or 'mlir'."
-  exit 1
-fi
+case "${TEST_BACKEND}" in
+  numba-cuda|mlir|tablegen) ;;
+  *)
+    echo "Unsupported TEST_BACKEND='${TEST_BACKEND}'. Expected 'numba-cuda', 'mlir', or 'tablegen'."
+    exit 1
+    ;;
+esac
 
 GIT_DESCRIBE_TAG=$(git describe --abbrev=0)
 PROJECT_VERSION=${GIT_DESCRIBE_TAG:1}
@@ -79,7 +82,7 @@ if [[ "${TEST_BACKEND}" == "mlir" ]]; then
   rapids-logger "Check MLIR test dependencies"
   python -c "import numba_cuda_mlir"
   conda list numba-cuda | grep -E '^numba-cuda[[:space:]]' && exit 1 || true
-else
+elif [[ "${TEST_BACKEND}" == "numba-cuda" ]]; then
   rapids-logger "Show Numba system info"
   python -m numba --sysinfo
 fi
@@ -91,6 +94,8 @@ set +e
 rapids-logger "Run Tests"
 if [[ "${TEST_BACKEND}" == "mlir" ]]; then
   python ci/run_tests.py --ast-canopy --mlir
+elif [[ "${TEST_BACKEND}" == "tablegen" ]]; then
+  python ci/run_tests.py --tablegen
 else
   python ci/run_tests.py --ast-canopy --numbast
 fi

@@ -17,9 +17,11 @@ jobs:
       - build-conda
       - test-conda-numba-cuda
       - test-conda-mlir
+      - test-conda-tablegen
       - build-wheels
       - test-wheels-numba-cuda
       - test-wheels-mlir
+      - test-wheels-tablegen
       - docs-preview
     secrets: inherit
     uses: rapidsai/shared-workflows/.github/workflows/pr-builder.yaml@release/26.10
@@ -37,6 +39,7 @@ jobs:
     outputs:
       run_numba_cuda_tests: ${{ steps.detect.outputs.run_numba_cuda_tests }}
       run_mlir_tests: ${{ steps.detect.outputs.run_mlir_tests }}
+      run_tablegen_tests: ${{ steps.detect.outputs.run_tablegen_tests }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -79,6 +82,17 @@ jobs:
       build_type: pull-request
       test_backend: mlir
       matrix_filter: 'map(select(.PY_VER != "3.10"))'
+  test-conda-tablegen:
+    name: Test Conda Python (TableGen)
+    if: needs.detect-changes.outputs.run_tablegen_tests == 'true'
+    needs:
+      - build-conda
+      - detect-changes
+    secrets: inherit
+    uses: ./.github/workflows/conda-python-test.yaml
+    with:
+      build_type: pull-request
+      test_backend: tablegen
   build-wheels:
     name: Build Wheels
     needs: checks
@@ -109,6 +123,17 @@ jobs:
       build_type: pull-request
       test_backend: mlir
       matrix_filter: 'map(select(.PY_VER != "3.10"))'
+  test-wheels-tablegen:
+    name: Test Wheels (TableGen)
+    if: needs.detect-changes.outputs.run_tablegen_tests == 'true'
+    needs:
+      - build-wheels
+      - detect-changes
+    secrets: inherit
+    uses: ./.github/workflows/wheels-test.yaml
+    with:
+      build_type: pull-request
+      test_backend: tablegen
   docs-preview:
     name: Build Docs Preview
     if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -116,9 +141,11 @@ jobs:
       - build-conda
       - test-conda-numba-cuda
       - test-conda-mlir
+      - test-conda-tablegen
       - build-wheels
       - test-wheels-numba-cuda
       - test-wheels-mlir
+      - test-wheels-tablegen
     secrets: inherit
     uses: ./.github/workflows/build-docs.yml
     with:

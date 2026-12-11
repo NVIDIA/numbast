@@ -129,10 +129,13 @@ jobs:
             libstdc++-14-dev
       - name: Install Python dependencies
         run: |
-          if [[ "${TEST_BACKEND}" != "numba-cuda" ]] && [[ "${TEST_BACKEND}" != "mlir" ]]; then
-            echo "Unsupported TEST_BACKEND='${TEST_BACKEND}'. Expected 'numba-cuda' or 'mlir'."
-            exit 1
-          fi
+          case "${TEST_BACKEND}" in
+            numba-cuda|mlir|tablegen) ;;
+            *)
+              echo "Unsupported TEST_BACKEND='${TEST_BACKEND}'. Expected 'numba-cuda', 'mlir', or 'tablegen'."
+              exit 1
+              ;;
+          esac
 
           # FIXME: Hardcoded versions right now, will use parameters later
           python -m pip install --upgrade pip
@@ -157,6 +160,7 @@ jobs:
             python -c "import numba_cuda_mlir"
           fi
       - name: Test ast_canopy wheels
+        if: env.TEST_BACKEND != 'tablegen'
         run: |
           python -m pytest ast_canopy/tests
       - name: Test numbast wheels (Numba-CUDA)
@@ -164,11 +168,16 @@ jobs:
         run: |
           python -m pytest \
             numbast/ \
-            --ignore=numbast/src/numbast/experimental/mlir
+            --ignore=numbast/src/numbast/experimental/mlir \
+            --ignore=numbast/src/numbast/backends/tablegen/tests
       - name: Test numbast wheels (MLIR)
         if: env.TEST_BACKEND == 'mlir'
         run: |
           python -m pytest numbast/src/numbast/experimental/mlir
+      - name: Test numbast wheels (TableGen)
+        if: env.TEST_BACKEND == 'tablegen'
+        run: |
+          python ci/run_tests.py --tablegen
       - name: Run numbast_extensions third-party CCCL tests
         if: env.TEST_BACKEND == 'numba-cuda'
         run: |
