@@ -44,6 +44,8 @@ jobs:
     steps:
       - name: Compute Build Matrix
         id: compute-matrix
+        env:
+          TEST_BACKEND: ${{ inputs.test_backend }}
         run: |
           set -eo pipefail
 
@@ -53,18 +55,21 @@ jobs:
           #
           export MATRIX="
           # amd64
-          - { ARCH: 'amd64', PY_VER: '3.10', CUDA_VER: '12.9.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
+          - { ARCH: 'amd64', PY_VER: '3.11', CUDA_VER: '12.9.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           - { ARCH: 'amd64', PY_VER: '3.13', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           - { ARCH: 'amd64', PY_VER: '3.14', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
+          - { ARCH: 'amd64', PY_VER: '3.15', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           # arm64
           - { ARCH: 'arm64', PY_VER: '3.11', CUDA_VER: '12.9.1', LINUX_VER: 'ubuntu24.04', GPU: 'a100', DRIVER: 'latest' }
           - { ARCH: 'arm64', PY_VER: '3.12', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'a100', DRIVER: 'latest' }
           - { ARCH: 'arm64', PY_VER: '3.14', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'a100', DRIVER: 'latest' }
+          - { ARCH: 'arm64', PY_VER: '3.15', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'a100', DRIVER: 'latest' }
           "
 
           MATRIX="$(
             yq -n -o json 'env(MATRIX)' | \
-            jq -c '${{ inputs.matrix_filter }} | if (. | length) > 0 then {include: .} else "Error: Empty matrix\n" | halt_error(1) end'
+            jq -c --arg backend "$TEST_BACKEND" 'map(select(.PY_VER != "3.15" or $backend == "mlir"))
+              | ${{ inputs.matrix_filter }} | if (. | length) > 0 then {include: .} else "Error: Empty matrix\n" | halt_error(1) end'
           )"
 
           echo "MATRIX=${MATRIX}" | tee --append "${GITHUB_OUTPUT}"
@@ -139,20 +144,21 @@ jobs:
           python -m pip install wheels/ast_canopy*-cp${PY_VER_NO_DOT}-*.whl
           for wheel in wheels/numbast*.whl; do
             if [[ "${TEST_BACKEND}" == "mlir" ]]; then
-              python -m pip install "$wheel[test-cu${CUDA_MAJOR}-mlir]"
+              mlir_requirement=numba-cuda-mlir
+              if [[ "$(uname -m)" == "aarch64" ]]; then
+                # 0.6.1 exports an LLVM table that interposes on the AST Canopy wheel.
+                # Fixed upstream in NVIDIA/numba-cuda-mlir#494.
+                mlir_requirement='numba-cuda-mlir!=0.6.1'
+              fi
+              python -m pip install "$wheel[test-cu${CUDA_MAJOR}-mlir]" "${mlir_requirement}"
             else
               python -m pip install "$wheel[test-cu${CUDA_MAJOR}]"
             fi
           done
           if [[ "${TEST_BACKEND}" == "mlir" ]]; then
-            mlir_requirement=numba-cuda-mlir
-            if [[ "$(uname -m)" == "aarch64" ]]; then
-              # 0.6.1 exports an LLVM table that interposes on the AST Canopy wheel.
-              # Fixed upstream in NVIDIA/numba-cuda-mlir#494.
-              mlir_requirement='numba-cuda-mlir!=0.6.1'
+            if [[ "${PY_VER_NO_DOT}" != "315" ]]; then
+              python -m pip uninstall -y numba-cuda
             fi
-            python -m pip install "${mlir_requirement}"
-            python -m pip uninstall -y numba-cuda
             python -m pip show numba-cuda && exit 1 || true
             python -c "import numba_cuda_mlir"
           fi
@@ -168,7 +174,7 @@ jobs:
       - name: Test numbast wheels (MLIR)
         if: env.TEST_BACKEND == 'mlir'
         run: |
-          python -m pytest numbast/src/numbast/experimental/mlir
+          python ci/run_tests.py --mlir
       - name: Run numbast_extensions third-party CCCL tests
         if: env.TEST_BACKEND == 'numba-cuda'
         run: |

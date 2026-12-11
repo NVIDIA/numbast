@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 name = "numbast_extensions"
 dynamic = ["version"]
 description = "Numba extensions for exotic data types in Numba, built with Numbast"
-requires-python = ">=3.9"
+requires-python = ">=3.11,<3.15"
 classifiers = [
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: Apache Software License",

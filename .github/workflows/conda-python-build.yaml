@@ -58,17 +58,17 @@ jobs:
           #
           export MATRIX="
           # amd64
-          - { ARCH: 'amd64', PY_VER: '3.10' }
           - { ARCH: 'amd64', PY_VER: '3.11' }
           - { ARCH: 'amd64', PY_VER: '3.12' }
           - { ARCH: 'amd64', PY_VER: '3.13' }
           - { ARCH: 'amd64', PY_VER: '3.14' }
+          - { ARCH: 'amd64', PY_VER: '3.15' }
           # arm64
-          - { ARCH: 'arm64', PY_VER: '3.10' }
           - { ARCH: 'arm64', PY_VER: '3.11' }
           - { ARCH: 'arm64', PY_VER: '3.12' }
           - { ARCH: 'arm64', PY_VER: '3.13' }
           - { ARCH: 'arm64', PY_VER: '3.14' }
+          - { ARCH: 'arm64', PY_VER: '3.15' }
           "
 
           MATRIX="$(

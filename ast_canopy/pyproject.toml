@@ -7,6 +7,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "ast_canopy"
+requires-python = ">=3.11"
 dynamic = ["version"]
 readme = { file = "README.md", content-type = "text/markdown" }
 dependencies = ["cuda-pathfinder>=1.3,<2"]

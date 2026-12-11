@@ -31,6 +31,8 @@ backends would answer to it; the same argument that says a bit cannot name
 three backends says a name must identify exactly one.
 """
 
+import sys
+
 __all__ = [
     "BACKEND_CONFIG_KEY",
     "CUDA_OXIDE",
@@ -66,7 +68,7 @@ _BACKENDS: dict[str, str | None] = {
     CUDA_OXIDE: None,
 }
 
-DEFAULT_BACKEND = NUMBA_CUDA
+DEFAULT_BACKEND = NUMBA_CUDA_MLIR if sys.version_info >= (3, 15) else NUMBA_CUDA
 
 
 class BackendNotFoundError(Exception):
