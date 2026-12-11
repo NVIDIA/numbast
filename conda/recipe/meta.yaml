@@ -4,13 +4,17 @@
 {% set number = environ.get("GIT_DESCRIBE_NUMBER", "0") %}
 {% set name = "numbast" %}
 {% set version = environ["PROJECT_VERSION"] %}
+{% set llvm_version = "22.1.8" %}
 
 package:
   name: {{ name|lower }}-split
   version: {{ version }}
 
 source:
-  path: ../..
+  - path: ../..
+  - url: https://github.com/llvm/llvm-project/releases/download/llvmorg-{{ llvm_version }}/llvm-project-{{ llvm_version }}.src.tar.xz
+    sha256: 922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888
+    folder: llvm
 
 build:
   number: {{ number }}
@@ -32,14 +36,11 @@ outputs:
         - pybind11
         - setuptools_scm
         - scikit-build-core
-        - clangdev >=18,<23
-        - llvmdev >=14
-        - llvm >=14
       run:
         - python
         - cuda-version >=12.5,<14
         - cuda-nvcc
-        - clangdev >=18,<23
+        - clangxx {{ llvm_version }}
         # Needed by clang CUDA wrappers at runtime.
         - libcurand-dev
         - cuda-pathfinder
@@ -47,16 +48,23 @@ outputs:
       number: {{ number }}
       skip: true  # [win or osx]
       script: bash {{ RECIPE_DIR }}/build-astcanopy.sh
+      script_env:
+        - AST_CANOPY_STATIC_LLVM_PREFIX
     test:
       imports:
         - ast_canopy
+      commands:
+        - test -f "$(clang++ -print-resource-dir)/include/__clang_cuda_runtime_wrapper.h"
       files:
         - lib/libastcanopy.so
     about:
       home: https://github.com/NVIDIA/numbast
       summary: CUDA C++ device-function header parser used by Numbast
       license: Apache-2.0
-      license_file: LICENSE
+      license_file:
+        - LICENSE
+        - llvm/llvm/LICENSE.TXT
+        - llvm/clang/LICENSE.TXT
 
   - name: numbast
     build:
