@@ -18,7 +18,7 @@ source:
 
 build:
   number: {{ number }}
-  skip: true  # [win or osx]
+  skip: true  # [win or osx or py<311]
 
 outputs:
   - name: ast_canopy
@@ -46,7 +46,7 @@ outputs:
         - cuda-pathfinder
     build:
       number: {{ number }}
-      skip: true  # [win or osx]
+      skip: true  # [win or osx or py<311]
       script: bash {{ RECIPE_DIR }}/build-astcanopy.sh
       script_env:
         - AST_CANOPY_STATIC_LLVM_PREFIX
@@ -69,7 +69,7 @@ outputs:
   - name: numbast
     build:
       number: {{ number }}
-      skip: true  # [win or osx]
+      skip: true  # [win or osx or py<311]
       script: bash {{ RECIPE_DIR }}/build-numbast.sh
     requirements:
       host:

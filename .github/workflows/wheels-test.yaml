@@ -55,7 +55,7 @@ jobs:
           #
           export MATRIX="
           # amd64
-          - { ARCH: 'amd64', PY_VER: '3.10', CUDA_VER: '12.9.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
+          - { ARCH: 'amd64', PY_VER: '3.11', CUDA_VER: '12.9.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           - { ARCH: 'amd64', PY_VER: '3.13', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           - { ARCH: 'amd64', PY_VER: '3.14', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
           - { ARCH: 'amd64', PY_VER: '3.15', CUDA_VER: '13.0.1', LINUX_VER: 'ubuntu24.04', GPU: 'l4', DRIVER: 'latest' }
@@ -174,9 +174,7 @@ jobs:
       - name: Test numbast wheels (MLIR)
         if: env.TEST_BACKEND == 'mlir'
         run: |
-          python -m pytest \
-            numbast/src/numbast/experimental/mlir \
-            numbast/tests/test_cli_dispatch.py
+          python ci/run_tests.py --mlir
       - name: Run numbast_extensions third-party CCCL tests
         if: env.TEST_BACKEND == 'numba-cuda'
         run: |

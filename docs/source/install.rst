@@ -4,10 +4,10 @@ Install
 Prebuilt packages are available on both PyPI and Conda. For most users, we recommend installing
 from PyPI. For development, we recommend installing from source with Pixi.
 
-Numbast defaults to the Numba-CUDA-MLIR backend on Python 3.15. If your binding
+Numbast supports Python 3.11 through 3.15 and defaults to the Numba-CUDA-MLIR backend on Python 3.15. If your binding
 configuration explicitly selects the legacy backend, set ``Backend: numba-cuda-mlir``
 to generate bindings for Python 3.15. The legacy Numba-CUDA backend and the
-bundled Numbast extensions require Python 3.14 or earlier.
+bundled Numbast extensions support Python 3.11 through 3.14.
 
 Install via PyPI (recommended)
 ------------------------------
