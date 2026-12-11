@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+option(LLVM_LINKAGE "The linkage of LLVM that should be checked for" "")
+
+find_package(Clang REQUIRED COMPONENTS clangAST
+  clangTooling clangASTMatchers clangBasic clangFrontend
+  clangSerialization clangDriver clangParse clangSema
+  clangAnalysis clangEdit clangRewrite clangLex
+)
+if(Clang_VERSION VERSION_LESS 18 OR Clang_VERSION VERSION_GREATER_EQUAL 22)
+  message(FATAL_ERROR "Unsupported Clang Version ${Clang_VERSION}")
+else()
+  message(STATUS "Found Clang ${Clang_VERSION}")
+endif()
+
 function(ast_canopy_check_llvm_linkage library_target)
   if(NOT DEFINED LLVM_LINKAGE)
     message(STATUS "LLVM_LINKAGE is not defined, using SHARED")
@@ -28,9 +41,11 @@ function(ast_canopy_target_link_clang library_target)
 
   target_link_libraries(${library_target} PRIVATE ${_clang_targets})
 
-  if(NOT DEFINED LLVM_LINKAGE)
+  if(NOT DEFINED LLVM_LINKAGE OR NOT LLVM_LINKAGE)
     message(STATUS "LLVM_LINKAGE is not defined, using SHARED")
     set(LLVM_LINKAGE "SHARED")
+  else()
+    message(STATUS "LLVM_LINKAGE set to ${LLVM_LINKAGE}")
   endif()
 
   foreach(_clang_target ${_clang_targets})

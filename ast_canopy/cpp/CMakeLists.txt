@@ -51,14 +51,8 @@ target_sources(astcanopy
   FILES include/ast_canopy/ast_canopy.hpp
   include/ast_canopy/error.hpp)
 
-# astcanopy shared lib target
-find_package(Clang REQUIRED)
-
 # Add path to LLVM modules and our own modules
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake" "${LLVM_CMAKE_DIR}")
-
-# import LLVM CMake functions
-include(AddLLVM)
 
 # import our own CMake functions
 include(ast_canopy_llvm)
@@ -69,10 +63,6 @@ target_include_directories(astcanopy PUBLIC ${CLANG_INCLUDE_DIRS}
                                       PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                                       PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/detail/>
                                       INTERFACE $<INSTALL_INTERFACE:include>)
-
-# add_definitions(${CLANG_DEFINITIONS})
-
-# target_link_directories(astcanopy PRIVATE ${CLANG_LIBRARY_DIR})
 
 # Ensure RTTI is enabled for this target
 target_compile_options(astcanopy PRIVATE -frtti)
