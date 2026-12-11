@@ -18,7 +18,13 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(pybind11 CONFIG REQUIRED)
-find_package(astcanopy ${_version} REQUIRED)
+
+find_package(astcanopy ${_version} QUIET)
+if(NOT astcanopy_FOUND)
+  add_subdirectory(cpp)
+else()
+  message(STATUS "Found the c++ astcanopy library at ${astcanopy_LIBRARIES}")
+endif()
 
 python_add_library(pylibastcanopy MODULE ast_canopy/pylibastcanopy.cpp WITH_SOABI)
 
@@ -35,6 +41,20 @@ install(TARGETS pylibastcanopy
   LIBRARY DESTINATION ast_canopy
   COMPONENT astcanopy-py
 )
+
+get_target_property(ASTCANOPY_IMPORTED astcanopy::astcanopy IMPORTED)
+if(NOT ASTCANOPY_IMPORTED)
+  get_target_property(ASTCANOPY_TARGET astcanopy::astcanopy ALIASED_TARGET)
+  message(STATUS "ALIASED_TARGET: ${ASTCANOPY_TARGET}")
+  get_target_property(ASTCANOPY_SHARED ${ASTCANOPY_TARGET} TYPE)
+  if("${ASTCANOPY_SHARED}" STREQUAL "SHARED_LIBRARY")
+    message(STATUS "Adding ${ASTCANOPY_SHARED} to astcanopy-py component")
+    install(TARGETS ${ASTCANOPY_TARGET}
+      LIBRARY DESTINATION ast_canopy
+      COMPONENT astcanopy-py
+    )
+  endif()
+endif()
 
 # Ensure header shims are shipped inside the wheel under:
 #   site-packages/ast_canopy/shim_include/
