@@ -84,9 +84,9 @@ include(GNUInstallDirs)
 install(TARGETS astcanopy
   EXPORT astcanopy-targets
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    COMPONENT astcanopy-cpp
   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-  FILE_SET public_headers
-  COMPONENT astcanopy-cpp
+    FILE_SET public_headers COMPONENT astcanopy-cpp
 )
 
 install(EXPORT astcanopy-targets
