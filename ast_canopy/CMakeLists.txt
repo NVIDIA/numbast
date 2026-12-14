@@ -49,6 +49,7 @@ if(NOT ASTCANOPY_IMPORTED)
   get_target_property(ASTCANOPY_SHARED ${ASTCANOPY_TARGET} TYPE)
   if("${ASTCANOPY_SHARED}" STREQUAL "SHARED_LIBRARY")
     message(STATUS "Adding ${ASTCANOPY_SHARED} to astcanopy-py component")
+    set_target_properties(pylibastcanopy PROPERTIES INSTALL_RPATH "$ORIGIN")
     install(TARGETS ${ASTCANOPY_TARGET}
       LIBRARY DESTINATION ast_canopy
       COMPONENT astcanopy-py
