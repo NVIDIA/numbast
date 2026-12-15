@@ -21,12 +21,10 @@ jobs:
       - test-wheels-numba-cuda
       - test-wheels-mlir
       - docs-preview
-    secrets: inherit
     uses: rapidsai/shared-workflows/.github/workflows/pr-builder.yaml@release/26.10
     with:
       needs: ${{ toJSON(needs) }}
   checks:
-    secrets: inherit
     uses: rapidsai/shared-workflows/.github/workflows/checks.yaml@release/26.10
     with:
       enable_check_generated_files: false
