@@ -18,7 +18,7 @@ source:
 
 build:
   number: {{ number }}
-  skip: true  # [win or osx]
+  skip: true  # [win or osx or py<311]
 
 outputs:
   - name: ast_canopy
@@ -46,7 +46,7 @@ outputs:
         - cuda-pathfinder
     build:
       number: {{ number }}
-      skip: true  # [win or osx]
+      skip: true  # [win or osx or py<311]
       script: bash {{ RECIPE_DIR }}/build-astcanopy.sh
       script_env:
         - AST_CANOPY_STATIC_LLVM_PREFIX
@@ -69,7 +69,7 @@ outputs:
   - name: numbast
     build:
       number: {{ number }}
-      skip: true  # [win or osx]
+      skip: true  # [win or osx or py<311]
       script: bash {{ RECIPE_DIR }}/build-numbast.sh
     requirements:
       host:
@@ -83,8 +83,11 @@ outputs:
         - ast_canopy >=0.5.0
         - cuda-version >=12.5,<14
         - cuda-nvrtc
-        - numba-cuda >=0.25.0
-        - numpy <2.5
+        - numba-cuda >=0.25.0  # [py<315]
+        - numba-cuda-mlir >=0.6.0  # [py>=315]
+        - llvmlite >=0.50  # [py>=315]
+        - numpy <2.5  # [py<315]
+        - numpy >=2.5,<3  # [py>=315]
         - pyyaml
         - click >=8.0
         - jinja2

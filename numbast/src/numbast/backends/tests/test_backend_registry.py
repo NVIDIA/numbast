@@ -3,6 +3,8 @@
 
 """Tests for backend name resolution."""
 
+import sys
+
 import pytest
 
 from numbast.backends.registry import (
@@ -19,13 +21,10 @@ from numbast.backends.registry import (
 )
 
 
-def test_the_default_backend_is_numba():
-    assert resolve_backend_name({}) == NUMBA_CUDA
-
-
-def test_an_absent_config_resolves_rather_than_raising():
-    """An empty YAML file parses to ``None``, not to ``{}``."""
-    assert resolve_backend_name(None) == NUMBA_CUDA
+@pytest.mark.parametrize("config", [{}, None, {"Backend": []}])
+def test_missing_backend_uses_the_default_for_the_python_version(config):
+    expected = NUMBA_CUDA_MLIR if sys.version_info >= (3, 15) else NUMBA_CUDA
+    assert resolve_backend_name(config) == expected
 
 
 def test_a_named_backend_is_selected():
@@ -54,11 +53,6 @@ def test_naming_two_backends_is_an_error_rather_than_a_silent_choice():
 
     message = str(excinfo.value)
     assert NUMBA_CUDA in message and CUDA_OXIDE in message
-
-
-def test_an_empty_list_falls_back_to_the_default():
-    """``Backend:`` with nothing under it parses to an empty list."""
-    assert resolve_backend_name({"Backend": []}) == NUMBA_CUDA
 
 
 @pytest.mark.parametrize(

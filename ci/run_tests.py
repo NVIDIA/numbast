@@ -6,6 +6,16 @@ import pytest
 
 
 MLIR_TESTS_DIR = "numbast/src/numbast/experimental/mlir"
+SHARED_TEST_PATHS = [
+    "numbast/src/numbast/backends",
+    "numbast/src/numbast/tests",
+    "numbast/tests/test_cli_dispatch.py",
+    "numbast/tests/test_cuda_oxide_binding_model.py",
+    "numbast/tests/test_cuda_oxide_renderer.py",
+    "numbast/tests/test_name_policy.py",
+    "numbast/tests/test_numbast_version.py",
+    "numbast/tests/test_rust_types.py",
+]
 
 
 def run_pytest(lib, test_dir, extra_pytest_args=None):
@@ -67,6 +77,8 @@ def run(
         run_pytest("numbast", ["numbast/"], [f"--ignore={MLIR_TESTS_DIR}"])
     if all_tests or mlir:
         run_pytest("numbast_mlir", [MLIR_TESTS_DIR])
+    if mlir and not numbast:
+        run_pytest("numbast_shared", SHARED_TEST_PATHS)
     if all_tests or bf16:
         run_pytest(
             "bf16",

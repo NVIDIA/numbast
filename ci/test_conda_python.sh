@@ -48,7 +48,7 @@ fi
 
 rapids-mamba-retry create -n test "${TEST_ENV_PACKAGES[@]}"
 
-if [[ "${TEST_BACKEND}" == "mlir" ]]; then
+if [[ "${TEST_BACKEND}" == "mlir" && "${RAPIDS_PY_VERSION}" != "3.15" ]]; then
   rapids-logger "Removing numba-cuda from MLIR test environment"
   if conda list -n test numba-cuda | grep -E '^numba-cuda[[:space:]]'; then
     conda remove -n test --force -y numba-cuda
@@ -63,10 +63,12 @@ set -u
 if [[ "${TEST_BACKEND}" == "mlir" ]]; then
   export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 
-  rapids-logger "Installing numba-cuda-mlir with pip"
-  python -m pip install numba-cuda-mlir
-  if python -m pip show numba-cuda; then
-    python -m pip uninstall -y numba-cuda
+  if [[ "${RAPIDS_PY_VERSION}" != "3.15" ]]; then
+    rapids-logger "Installing numba-cuda-mlir with pip"
+    python -m pip install numba-cuda-mlir
+    if python -m pip show numba-cuda; then
+      python -m pip uninstall -y numba-cuda
+    fi
   fi
 fi
 
