@@ -63,8 +63,6 @@ def test_static_binding_schema_has_expected_keys():
         "Output Name",
         "Manifest Name",
         "Symbol Inventory",
-        "Type Aliases",
-        "Constants",
         "Bypass Parse Errors",
         "Clang Binary",
     } == set(cuda_oxide["properties"])

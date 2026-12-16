@@ -74,7 +74,7 @@ def test_the_parameter_stamp_omits_options_left_at_their_default(
 
     assert "cfg_path" in params, params
     assert "output_dir" in params, params
-    assert "run_ruff_format" not in params, params
+    assert "run_format" not in params, params
     assert "bypass_parse_error" not in params, params
 
 
@@ -87,5 +87,5 @@ def test_the_parameter_stamp_keeps_options_that_were_passed(
     )
     params = _stamped_params(res["binding"])
 
-    assert "run_ruff_format" in params, params
+    assert "run_format" in params, params
     assert "bypass_parse_error" in params, params

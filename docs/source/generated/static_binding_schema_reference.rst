@@ -300,9 +300,9 @@ Optional keys
 ``Backend`` : ``string | array | null``
    Name of the emission backend, or a list of names. ``numba-cuda`` generates Numba bindings; ``numba-cuda-mlir`` routes
    generation to the experimental ``numbast.experimental.mlir`` backend, which requires a user-provided
-   ``numba_cuda_mlir`` installation; ``cuda-oxide`` is registered for the Rust renderer but has no driver yet, so naming
-   it is an error that says so. Defaults to ``numba-cuda``. An unrecognised name is an error rather than a fallback.
-   Naming more than one backend is an error for now, since a single run drives a single renderer.
+   ``numba_cuda_mlir`` installation; ``cuda-oxide`` generates a Rust device module and a versioned symbol/link manifest.
+   Defaults to ``numba-cuda``. An unrecognised name is an error rather than a fallback. Naming more than one backend is
+   an error for now, since a single run drives a single renderer.
 
    Default: ``null``.
 
@@ -453,24 +453,6 @@ Optional nested keys
 ``Symbol Inventory`` : ``string``
    Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is present on
    only one side.
-
-``Type Aliases`` : ``object``
-   Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.
-
-   Default: ``{}``.
-
-   Example:
-
-   .. code-block:: yaml
-
-      Type Aliases:
-        nvshmem_team_t: int
-
-
-``Constants`` : ``object``
-   Typed literal constants missing from the parsed AST.
-
-   Default: ``{}``.
 
 ``Bypass Parse Errors`` : ``boolean``
    Continue after recoverable Clang parser errors. Strict parsing is the default. Pair recovery mode with an exact
@@ -744,9 +726,9 @@ Raw schema
        description: >
          Name of the emission backend, or a list of names. ``numba-cuda`` generates Numba bindings; ``numba-cuda-mlir``
          routes generation to the experimental ``numbast.experimental.mlir`` backend, which requires a user-provided
-         ``numba_cuda_mlir`` installation; ``cuda-oxide`` is registered for the Rust renderer but has no driver yet, so
-         naming it is an error that says so. Defaults to ``numba-cuda``. An unrecognised name is an error rather than a
-         fallback. Naming more than one backend is an error for now, since a single run drives a single renderer.
+         ``numba_cuda_mlir`` installation; ``cuda-oxide`` generates a Rust device module and a versioned symbol/link
+         manifest. Defaults to ``numba-cuda``. An unrecognised name is an error rather than a fallback. Naming more than
+         one backend is an error for now, since a single run drives a single renderer.
 
        examples:
          - "numba-cuda"
@@ -792,31 +774,6 @@ Raw schema
              Optional exact newline- or nm-style inventory of the selected public API. Generation fails if a symbol is
              present on only one side.
 
-         Type Aliases:
-           type: object
-           default: {}
-           additionalProperties:
-             type: string
-           description: >
-             Supplemental C typedefs expressed as C-to-C mappings. Arbitrary Rust source is not accepted.
-
-           examples:
-             - nvshmem_team_t: int
-         Constants:
-           type: object
-           default: {}
-           description: Typed literal constants missing from the parsed AST.
-           additionalProperties:
-             type: object
-             additionalProperties: false
-             required: [Type, Value]
-             properties:
-               Type:
-                 type: string
-                 description: C scalar type or configured C type alias.
-               Value:
-                 type: [integer, boolean, string]
-                 description: Integer or Boolean literal; expressions are rejected.
          Bypass Parse Errors:
            type: boolean
            default: false

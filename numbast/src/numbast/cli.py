@@ -25,13 +25,20 @@ from numbast.tools.config.shared import load_binding_config
     type=click.Path(exists=True, file_okay=False, writable=True),
     required=True,
 )
-@click.option("-fmt", "--run-ruff-format", type=bool, default=True)
+@click.option(
+    "-fmt",
+    "--run-format",
+    type=bool,
+    default=True,
+    show_default=True,
+    help="Format generated Python with Ruff or Rust with rustfmt.",
+)
 @click.option("-noraise", "--bypass-parse-error", type=bool, default=False)
 def static_binding_generator(
     ctx,
     cfg_path,
     output_dir,
-    run_ruff_format,
+    run_format,
     bypass_parse_error,
 ):
     """Generate CUDA static bindings using the backend selected in the config."""
