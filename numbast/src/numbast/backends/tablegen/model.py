@@ -97,6 +97,22 @@ class DialectSpec:
         """
         return f"::mlir::{self.name}"
 
+    @property
+    def include_root(self) -> str:
+        """Top include directory, e.g. ``cuda_dialect``.
+
+        Same reasoning as :attr:`cpp_namespace`. Every ``include`` in the
+        generated TableGen, every ``#include`` in the generated C++, and the
+        directory CMake compiles from are all this one string; spelled
+        separately they agree until one of them is edited.
+        """
+        return f"{self.name}_dialect"
+
+    @property
+    def ir_dir(self) -> str:
+        """Where a dialect's own files live, relative to the include root."""
+        return f"{self.include_root}/Dialect/{self.cpp_class_prefix}/IR"
+
 
 @dataclass(frozen=True)
 class DialectModel:

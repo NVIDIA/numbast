@@ -1,0 +1,4 @@
+# The repository's top-level .gitignore excludes `lib/` for build output.
+# The tree below is the generated dialect this test compares against, laid
+# out the way it is written to disk, and `lib/` is part of that layout.
+!lib/
