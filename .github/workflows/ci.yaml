@@ -29,6 +29,14 @@ jobs:
       build_type: branch
       test_backend: mlir
       matrix_filter: 'map(select(.PY_VER != "3.10"))'
+  test-conda-tablegen:
+    name: Test Conda Python (TableGen)
+    needs: build-conda
+    secrets: inherit
+    uses: ./.github/workflows/conda-python-test.yaml
+    with:
+      build_type: branch
+      test_backend: tablegen
   build-wheels:
     name: Build Wheels
     secrets: inherit
@@ -52,13 +60,23 @@ jobs:
       build_type: branch
       test_backend: mlir
       matrix_filter: 'map(select(.PY_VER != "3.10"))'
+  test-wheels-tablegen:
+    name: Test Wheels (TableGen)
+    needs: build-wheels
+    secrets: inherit
+    uses: ./.github/workflows/wheels-test.yaml
+    with:
+      build_type: branch
+      test_backend: tablegen
   build-docs:
     name: Build Docs
     needs:
       - test-conda-numba-cuda
       - test-conda-mlir
+      - test-conda-tablegen
       - test-wheels-numba-cuda
       - test-wheels-mlir
+      - test-wheels-tablegen
     secrets: inherit
     uses: ./.github/workflows/build-docs.yml
     with:
