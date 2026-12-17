@@ -53,7 +53,7 @@ function(ast_canopy_target_link_clang library_target)
     message(STATUS "LLVM_LINKAGE set to ${LLVM_LINKAGE}")
   endif()
 
-  foreach(_clang_target ${_clang_targets})
+  foreach(_clang_target IN LISTS _clang_targets_public _clang_targets_private)
     get_target_property(_clang_target_type ${_clang_target} TYPE)
     if(NOT "${_clang_target_type}" STREQUAL "${LLVM_LINKAGE}_LIBRARY")
       get_target_property(_clang_target_location ${_clang_target} LOCATION)
