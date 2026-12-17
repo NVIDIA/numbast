@@ -69,3 +69,5 @@ function(ast_canopy_target_link_clang library_target)
     endif()
   endforeach()
 endfunction()
+
+set(ast_canopy_clang_dependency_finder "find_dependency(Clang REQUIRED COMPONENTS clangAST)")

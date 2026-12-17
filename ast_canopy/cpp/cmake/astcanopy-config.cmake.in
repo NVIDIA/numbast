@@ -1,0 +1,7 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+@ast_canopy_clang_dependency_finder@
+
+include("${CMAKE_CURRENT_LIST_DIR}/astcanopy-targets.cmake")
+check_required_components(astcanopy)

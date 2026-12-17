@@ -90,7 +90,6 @@ install(TARGETS astcanopy
 )
 
 install(EXPORT astcanopy-targets
-  FILE astcanopy-config.cmake
   NAMESPACE astcanopy::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy
   COMPONENT astcanopy-cpp
@@ -103,7 +102,18 @@ write_basic_package_version_file(
   VERSION ${_version}
   COMPATIBILITY SameMajorVersion)
 
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/astcanopy-config-version.cmake
+# Note that this is a workaround to add dependency finding.
+# Once EXPORT_PACKAGE_DEPENDENCIES is no longer experimental,
+# that mechanism should be preferred.
+configure_package_config_file(
+  ${CMAKE_CURRENT_LIST_DIR}/cmake/astcanopy-config.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/astcanopy-config.cmake
+  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy
+)
+
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/astcanopy-config.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/astcanopy-config-version.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/astcanopy
   COMPONENT astcanopy-cpp
 )
